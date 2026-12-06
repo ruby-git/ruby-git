@@ -27,6 +27,7 @@ by subagents during the [Command Implementation](SKILL.md) workflow.
 - [`end_of_options` placement](#end_of_options-placement)
   - [Rule 1 — SYNOPSIS shows `--`: mirror the SYNOPSIS](#rule-1--synopsis-shows----mirror-the-synopsis)
   - [Rule 2 — SYNOPSIS does NOT show `--`: protect operands from flag misinterpretation](#rule-2--synopsis-does-not-show----protect-operands-from-flag-misinterpretation)
+  - [Operands git reads as options after `--`](#operands-git-reads-as-options-after---)
 - [Exit status guidance](#exit-status-guidance)
 - [Facade delegation and policy options](#facade-delegation-and-policy-options)
 - [Internal compatibility contract](#internal-compatibility-contract)
@@ -853,6 +854,48 @@ convention when neither rule applies: it adds no defensive value and produces
 unnecessarily verbose command lines (e.g. `git remote remove -- origin` instead of
 `git remote remove origin`). When in doubt, add it — the Review Arguments DSL skill
 flags a missing `end_of_options` as an error when options appear before operands.
+
+### Operands git reads as options after `--`
+
+`end_of_options` protects an operand only while git honors the `--`. Some git commands
+drop it before they finish reading their arguments, and a value that starts with `-`
+then becomes an option. An operand git forwards to another git command, or parses a
+second time, gets `reject_option_like: true`, which rejects such a value at bind time
+and still emits the `--`:
+
+```ruby
+# git pull hands the repository and refspecs to an internal git fetch with no '--'
+# before them, so a value that starts with '-' would be read as a fetch option
+# (--upload-pack=<command> among them) despite the '--' emitted here.
+end_of_options
+operand :repository, reject_option_like: true
+operand :refspec, repeatable: true, reject_option_like: true
+```
+
+Git does this in two ways:
+
+- **It starts another git command** and passes the operand along with no `--`: `git
+  pull`, `git remote update`, and `git remote add --fetch` run `git fetch`, and `git
+  describe --contains` runs `git name-rev`.
+- **It parses the arguments twice**, and the first pass consumes the `--`: `git revert`
+  reads its commits again as revision arguments, and `git config` with no action option
+  reads its arguments again as options.
+
+Neither shows in the SYNOPSIS, so test for it. For each operand after `end_of_options`,
+run the command line the class emits with plain git, with `--no-such-option-xyz` in
+that operand's position, in each mode that could change how git treats the operand
+(`--fetch`, `--contains`). The operand needs the flag when git answers `unknown option`
+or prints its usage text. It does not when git names the value as a path, ref, or
+object it could not find.
+
+Put a comment above the operand saying which git command reads the value and why the
+`--` does not stop it, as in the example. Add a unit example for each flagged operand
+that expects the `ArgumentError`, under `context 'input validation'`.
+
+The flag checks the first character of the whole value. It does not help when git
+derives an option-shaped value from part of an operand, as `git worktree add` does with
+the final component of its path, or when the value arrives as an option's argument.
+Those cases need a check where the value enters the gem.
 
 ## Exit status guidance
 

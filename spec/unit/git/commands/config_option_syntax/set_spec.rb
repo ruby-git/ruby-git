@@ -148,6 +148,23 @@ RSpec.describe Git::Commands::ConfigOptionSyntax::Set do
           command.call('user.name', 'Alice', unknown: true)
         end.to raise_error(ArgumentError, /Unsupported options/)
       end
+
+      # git config with no action option parses its arguments a second time, after
+      # the '--' is gone, so the '--' this command emits does not stop git reading
+      # the name as an option (--unset, --remove-section and the rest).
+      it 'raises ArgumentError for a name that looks like an option' do
+        expect { command.call('--unset', 'user.name') }.to raise_error(
+          ArgumentError, "operand :name value '--unset' looks like a command-line option"
+        )
+      end
+    end
+
+    context 'with a value that starts with a dash' do
+      it 'passes the value through' do
+        expect_command_capturing('config', '--', 'core.pager', '-FRX').and_return(command_result)
+
+        command.call('core.pager', '-FRX')
+      end
     end
   end
 end

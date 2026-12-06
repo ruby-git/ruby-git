@@ -339,7 +339,7 @@ module Git
       #
       # @param commitish [String, nil] the commit, ref, or rev range to revert;
       #   see `gitrevisions(7)` for accepted forms; defaults to `'HEAD'` when
-      #   `nil`
+      #   `nil`; a value that starts with `-` is rejected
       #
       # @param opts [Hash] additional options forwarded to `git revert`
       #
@@ -349,6 +349,11 @@ module Git
       # @return [String] git's stdout from the revert command
       #
       # @raise [ArgumentError] when unsupported options are provided
+      #
+      # @raise [ArgumentError] when `commitish` starts with `-`
+      #
+      #   `git revert` parses its commits a second time as revision arguments, so
+      #   git would read such a value as an option.
       #
       # @raise [Git::FailedError] when git exits with a non-zero exit status
       #

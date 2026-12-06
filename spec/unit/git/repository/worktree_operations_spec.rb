@@ -156,6 +156,41 @@ RSpec.describe Git::Repository::WorktreeOperations do
         expect { result }.to raise_error(Git::FailedError, /already exists/)
       end
     end
+
+    context 'input validation' do
+      # With no commitish, git names a new branch after the final path component and
+      # hands that name to an internal git branch with no '--' before it.
+      context 'when no commitish is given and the final path component starts with a dash' do
+        let(:dir) { '/tmp/--set-upstream-to=main' }
+
+        it 'raises ArgumentError without running the add' do
+          expect(add_command).not_to receive(:call)
+          expect { result }.to raise_error(
+            ArgumentError,
+            "the final component of the worktree path looks like a command-line option: '--set-upstream-to=main'"
+          )
+        end
+      end
+
+      context 'when no commitish is given and the dash-leading final component has a trailing slash' do
+        let(:dir) { '/tmp/-feature/' }
+
+        it 'raises ArgumentError without running the add' do
+          expect(add_command).not_to receive(:call)
+          expect { result }.to raise_error(ArgumentError, /looks like a command-line option: '-feature'/)
+        end
+      end
+
+      context 'when a commitish is given and the final path component starts with a dash' do
+        let(:dir) { '/tmp/-feature' }
+        let(:commitish) { 'main' }
+
+        it 'runs the add, because git then creates no branch from the path' do
+          expect(add_command).to receive(:call).with(dir, commitish).and_return(add_result)
+          result
+        end
+      end
+    end
   end
 
   describe '#worktree_remove' do

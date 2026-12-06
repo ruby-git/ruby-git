@@ -67,7 +67,11 @@ module Git
           end_of_options
 
           # Commits to revert
-          operand :commit, repeatable: true, required: true
+          #
+          # git revert parses these a second time as revision arguments, after the
+          # '--' is gone, so a value that starts with '-' would be read as an option
+          # (--output=<file> truncates the file) despite the '--' emitted here.
+          operand :commit, repeatable: true, required: true, reject_option_like: true
         end
 
         # @!method call(*, **options)
@@ -83,6 +87,8 @@ module Git
         #
         #     @param commit [Array<String>] one or more commit SHAs, refs, or
         #       rev ranges to revert
+        #
+        #       A value that starts with `-` is rejected.
         #
         #     @param options [Hash] command options
         #
@@ -150,6 +156,11 @@ module Git
         #     @return [Git::CommandLine::Result] the result of calling `git revert`
         #
         #     @raise [ArgumentError] if unsupported options are provided
+        #
+        #     @raise [ArgumentError] if a commit starts with `-`
+        #
+        #       `git revert` parses its commits a second time as revision arguments,
+        #       after the `--` is gone, so git would read such a value as an option.
         #
         #     @raise [Git::FailedError] if git exits with a non-zero exit status
       end

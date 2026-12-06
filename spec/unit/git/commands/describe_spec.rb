@@ -227,5 +227,16 @@ RSpec.describe Git::Commands::Describe do
         expect { command.call(foo: true) }.to raise_error(ArgumentError)
       end
     end
+
+    context 'with a commit-ish that looks like an option' do
+      # With --contains, git describe hands its commit-ishes to git name-rev with no
+      # '--' before them, so the '--' this command emits does not stop git reading
+      # them as name-rev options.
+      it 'raises ArgumentError' do
+        expect { command.call('--all', contains: true) }.to raise_error(
+          ArgumentError, "operand :commit_ish contains option-like values: '--all'"
+        )
+      end
+    end
   end
 end

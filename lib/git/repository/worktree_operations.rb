@@ -74,6 +74,13 @@ module Git
       #
       # @return [Git::WorktreeInfo] the new worktree's entry from {#worktree_list}
       #
+      # @raise [ArgumentError] if `commitish` is `nil` and the final component of
+      #   `dir` starts with `-`
+      #
+      #   git hands the branch name it takes from that component to an internal
+      #   `git branch` with no `--` before it, so git would read the component as an
+      #   option. Pass a `commitish` to use such a directory.
+      #
       # @raise [Git::FailedError] if git exits with a non-zero exit status
       #
       # @raise [Git::UnexpectedResultError] if the worktree listing cannot be
@@ -88,6 +95,14 @@ module Git
       # @see https://git-scm.com/docs/git-worktree git-worktree documentation
       #
       def worktree_add(dir, commitish = nil)
+        # With no commitish, git names a new branch after the final path component
+        # and hands that name to an internal git branch with no '--' before it
+        final_component = File.basename(dir.to_s)
+        if commitish.nil? && final_component.start_with?('-')
+          raise ArgumentError,
+                "the final component of the worktree path looks like a command-line option: '#{final_component}'"
+        end
+
         args = [dir]
         args << commitish unless commitish.nil?
 

@@ -142,7 +142,15 @@ of truth for its own option semantics, subject only to the two exceptions define
 | Unknown options | `validate_unsupported_options!` in Arguments DSL |
 | Required options | `required: true` in Arguments DSL |
 | Type checking | `type:` in Arguments DSL |
-| Option-like operand rejection | Automatic for operands before `--` |
+| Option-like operand rejection | Automatic for operands before `--`; `reject_option_like: true` for an operand after `--` that git reads as an option anyway |
+
+An operand after `--` needs `reject_option_like: true` when git hands it to another
+git command, or parses it a second time, with no `--` before it. `git pull` passes its
+repository and refspecs to an internal `git fetch` this way, so a value that starts
+with `-` becomes a fetch option despite the `--` the command emits. Git cannot report
+this error, because by then it has acted on the value as an option, so the check does
+not duplicate a rule git enforces. The test that finds these operands is in
+[Operands git reads as options after `--`](../command-implementation/REFERENCE.md#operands-git-reads-as-options-after---).
 
 | Delegated to git (semantic) | Surfaced as |
 | --- | --- |

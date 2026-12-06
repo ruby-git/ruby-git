@@ -592,6 +592,8 @@ module Git
     #
     #   @param name [String] the full dotted config key
     #
+    #     A name that starts with `-` is rejected.
+    #
     #   @param value [String] the value to set
     #
     #   @param options [Hash] scope options
@@ -613,6 +615,11 @@ module Git
     #   @return [nil]
     #
     #   @raise [ArgumentError] if unsupported options are provided
+    #
+    #   @raise [ArgumentError] if `name` starts with `-`
+    #
+    #     In its implicit set mode, `git config` parses its arguments a second time,
+    #     so git would read such a name as an option.
     #
     #   @raise [Git::FailedError] if git exits with a non-zero exit status
     #

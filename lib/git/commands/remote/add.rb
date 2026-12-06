@@ -42,7 +42,12 @@ module Git
 
           end_of_options
 
-          operand :name, required: true
+          # With --fetch, git remote add hands the name to an internal git fetch
+          # with no '--' before it, so a name that starts with '-' would be read as
+          # a fetch option despite the '--' emitted here. The name is rejected
+          # without --fetch as well: git pull and git remote update misread such a
+          # remote name in the same way.
+          operand :name, required: true, reject_option_like: true
           operand :url, required: true
         end
 
@@ -58,6 +63,8 @@ module Git
         #     Execute the `git remote add` command
         #
         #     @param name [String] the remote name to create
+        #
+        #       A name that starts with `-` is rejected.
         #
         #     @param url [String] the remote URL to configure
         #
@@ -88,6 +95,12 @@ module Git
         #     @return [Git::CommandLine::Result] the result of calling `git remote add`
         #
         #     @raise [ArgumentError] if unsupported options are provided
+        #
+        #     @raise [ArgumentError] if `name` starts with `-`
+        #
+        #       With `--fetch`, `git remote add` hands the name to an internal
+        #       `git fetch` with no `--` before it, so git would read such a name as a
+        #       fetch option.
         #
         #     @raise [Git::FailedError] if git exits with a non-zero exit status
       end
