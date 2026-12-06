@@ -124,6 +124,7 @@ Gem::Specification.new do |spec|
     LICENSE
     MAINTAINERS.md
     README.md
+    SECURITY.md
     UPGRADING.md
   ]
 
