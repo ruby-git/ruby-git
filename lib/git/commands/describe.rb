@@ -61,7 +61,11 @@ module Git
         flag_option :first_parent
 
         end_of_options
-        operand :commit_ish, repeatable: true
+
+        # With --contains, git describe hands these to git name-rev with no '--'
+        # before them, so a value that starts with '-' would be read as a name-rev
+        # option despite the '--' emitted here.
+        operand :commit_ish, repeatable: true, reject_option_like: true
       end
 
       # @overload call(*commit_ish, **options)
@@ -71,7 +75,8 @@ module Git
       #     @param commit_ish [Array<String>] zero or more commit-ish objects
       #       to describe
       #
-      #       When none are given, describes HEAD.
+      #       When none are given, describes HEAD. A value that starts with `-` is
+      #       rejected.
       #
       #     @param options [Hash] command options
       #
@@ -143,6 +148,12 @@ module Git
       #       `git describe`
       #
       #     @raise [ArgumentError] if unsupported options are provided
+      #
+      #     @raise [ArgumentError] if a commit-ish starts with `-`
+      #
+      #       With `--contains`, `git describe` hands its commit-ishes to
+      #       `git name-rev` with no `--` before them, so git would read such a value
+      #       as a name-rev option.
       #
       #     @raise [Git::FailedError] if git exits with a non-zero exit
       #       status

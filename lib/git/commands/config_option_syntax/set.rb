@@ -57,7 +57,12 @@ module Git
 
           # Operands
           end_of_options
-          operand :name, required: true
+
+          # git config with no action option parses its arguments a second time,
+          # after the '--' is gone, so a name that starts with '-' would be read as
+          # an option (--unset, --remove-section and the rest) despite the '--'
+          # emitted here. The value is not affected.
+          operand :name, required: true, reject_option_like: true
           operand :value, required: true
           operand :value_regex
         end
@@ -74,6 +79,8 @@ module Git
         #     Execute the `git config <name> <value>` command
         #
         #     @param name [String] the config key name to set
+        #
+        #       A name that starts with `-` is rejected.
         #
         #     @param value [String] the value to assign
         #
@@ -111,6 +118,12 @@ module Git
         #     @return [Git::CommandLine::Result] the result of calling `git config`
         #
         #     @raise [ArgumentError] if unsupported options are provided
+        #
+        #     @raise [ArgumentError] if `name` starts with `-`
+        #
+        #       `git config` with no action option parses its arguments a second
+        #       time, after the `--` is gone, so git would read such a name as an
+        #       option.
         #
         #     @raise [Git::FailedError] if git exits with a non-zero exit status
       end

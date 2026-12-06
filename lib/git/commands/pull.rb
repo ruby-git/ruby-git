@@ -108,8 +108,12 @@ module Git
         execution_option :timeout
 
         end_of_options
-        operand :repository
-        operand :refspec, repeatable: true
+
+        # git pull hands the repository and refspecs to an internal git fetch with no
+        # '--' before them, so a value that starts with '-' would be read as a fetch
+        # option (--upload-pack=<command> among them) despite the '--' emitted here.
+        operand :repository, reject_option_like: true
+        operand :refspec, repeatable: true, reject_option_like: true
       end
 
       # @!method call(*, **options)
@@ -125,12 +129,15 @@ module Git
       #
       #     @param repository [String, nil] The remote name or URL to pull from
       #
-      #       When nil, git uses the default remote for the current branch.
+      #       When nil, git uses the default remote for the current branch. A value
+      #       that starts with `-` is rejected.
       #
       #     @param refspecs [Array<String>] Zero or more refspecs specifying which refs to fetch
       #       and merge
       #
-      #       Each may be a branch name or refspec pattern.
+      #       Each may be a branch name or refspec pattern. A value that starts with
+      #       `-` is rejected; name a branch that starts with `-` in full, as
+      #       `refs/heads/<name>`.
       #
       #     @param options [Hash] command options
       #
@@ -375,6 +382,11 @@ module Git
       #
       #     @raise [ArgumentError] if argument validation fails (e.g., unsupported options
       #       are provided or option values are invalid)
+      #
+      #     @raise [ArgumentError] if `repository` or a refspec starts with `-`
+      #
+      #       `git pull` hands both to an internal `git fetch` with no `--` before
+      #       them, so git would read such a value as a fetch option.
       #
       #     @raise [Git::FailedError] if git exits with a non-zero exit status
     end

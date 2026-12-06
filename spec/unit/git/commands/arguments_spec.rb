@@ -5393,6 +5393,100 @@ RSpec.describe Git::Commands::Arguments do
         expect(args.bind('-a', '--batchish').to_a).to eq([])
       end
     end
+
+    context 'when an operand after end_of_options is declared with reject_option_like: true' do
+      let(:args) do
+        described_class.define do
+          literal 'pull'
+          flag_option :quiet
+          end_of_options
+          operand :repository, reject_option_like: true
+          operand :refspec, repeatable: true, reject_option_like: true
+        end
+      end
+
+      it 'rejects a single-dash value' do
+        expect { args.bind('-x') }.to raise_error(
+          ArgumentError, "operand :repository value '-x' looks like a command-line option"
+        )
+      end
+
+      it 'rejects a double-dash value' do
+        expect { args.bind('--upload-pack=cmd') }.to raise_error(
+          ArgumentError, "operand :repository value '--upload-pack=cmd' looks like a command-line option"
+        )
+      end
+
+      it 'rejects an option-like element of a repeatable operand' do
+        expect { args.bind('origin', 'main', '--upload-pack=cmd') }.to raise_error(
+          ArgumentError, "operand :refspec contains option-like values: '--upload-pack=cmd'"
+        )
+      end
+
+      it 'accepts a value with a dash that is not leading' do
+        expect(args.bind('origin', 'refs/heads/-foo').to_a).to eq(
+          ['pull', '--', 'origin', 'refs/heads/-foo']
+        )
+      end
+
+      it 'accepts the call when the operand is not given' do
+        expect(args.bind(quiet: true).to_a).to eq(['pull', '--quiet'])
+      end
+    end
+
+    context 'when only one operand after end_of_options is declared with reject_option_like: true' do
+      let(:args) do
+        described_class.define do
+          literal 'remote'
+          literal 'add'
+          end_of_options
+          operand :name, required: true, reject_option_like: true
+          operand :url, required: true
+        end
+      end
+
+      it 'rejects an option-like value for the flagged operand' do
+        expect { args.bind('-x', 'https://example.com/repo.git') }.to raise_error(
+          ArgumentError, "operand :name value '-x' looks like a command-line option"
+        )
+      end
+
+      it 'accepts an option-like value for the operand without the flag' do
+        expect(args.bind('origin', '-url').to_a).to eq(['remote', 'add', '--', 'origin', '-url'])
+      end
+    end
+
+    context 'when an operand after a literal "--" is declared with reject_option_like: true' do
+      let(:args) do
+        described_class.define do
+          operand :tree_ish
+          literal '--'
+          operand :paths, repeatable: true, reject_option_like: true
+        end
+      end
+
+      it 'rejects an option-like value for the flagged operand' do
+        expect { args.bind('HEAD', '-file.txt') }.to raise_error(
+          ArgumentError, "operand :paths contains option-like values: '-file.txt'"
+        )
+      end
+    end
+
+    context 'when an operand before end_of_options is declared with reject_option_like: true' do
+      let(:args) do
+        described_class.define do
+          operand :commit, reject_option_like: true
+          end_of_options
+          operand :paths, repeatable: true
+        end
+      end
+
+      it 'rejects an option-like value once, as it does without the flag' do
+        expect { args.bind('-s') }.to raise_error(
+          ArgumentError, "operand :commit value '-s' looks like a command-line option"
+        )
+      end
+    end
   end
 
   describe 'options after separator validation' do

@@ -19,6 +19,7 @@
   - [`end_of_options` placement](#end_of_options-placement)
     - [Rule 1 — SYNOPSIS shows `--`: mirror the SYNOPSIS](#rule-1--synopsis-shows----mirror-the-synopsis)
     - [Rule 2 — SYNOPSIS does NOT show `--`: protect operands from flag misinterpretation](#rule-2--synopsis-does-not-show----protect-operands-from-flag-misinterpretation)
+    - [Operands git reads as options after `--`](#operands-git-reads-as-options-after---)
     - [Choosing the `as:` token](#choosing-the-as-token)
 - [5. Verify modifiers](#5-verify-modifiers)
   - [`execution_option` usage](#execution_option-usage)
@@ -487,6 +488,25 @@ end
 when no operand can plausibly start with `-`. Omit it by convention when neither rule
 applies: it adds no defensive value and produces unnecessarily verbose command lines
 (e.g. `git remote remove -- origin` instead of `git remote remove origin`).
+
+#### Operands git reads as options after `--`
+
+`end_of_options` does not protect an operand that git forwards to another git command,
+or parses a second time, with no `--` before it. Such an operand is declared with
+`reject_option_like: true`, as `Git::Commands::Pull` declares its `repository` and
+`refspec`. The cases and the test that finds them are in
+[Operands git reads as options after `--`](../command-implementation/REFERENCE.md#operands-git-reads-as-options-after---).
+
+Run that test for each operand after `end_of_options`.
+
+**Flag these as errors:**
+
+- An operand after `end_of_options` that git reads as an option and that lacks
+  `reject_option_like: true`
+- A flagged operand with no comment above it naming the git command that reads the
+  value
+- `reject_option_like: true` on an operand git treats as an operand, such as a
+  pathspec, which rejects valid input
 
 #### Choosing the `as:` token
 

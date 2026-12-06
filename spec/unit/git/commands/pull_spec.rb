@@ -770,9 +770,38 @@ RSpec.describe Git::Commands::Pull do
       end
     end
 
+    context 'with a refspec that has a dash after its first character' do
+      it 'passes the refspec through' do
+        expect_command_capturing('pull', '--', 'origin', 'refs/heads/-foo').and_return(command_result)
+
+        command.call('origin', 'refs/heads/-foo')
+      end
+    end
+
     context 'input validation' do
       it 'raises ArgumentError for unsupported options' do
         expect { command.call(bogus_option: true) }.to raise_error(ArgumentError, /Unsupported options/)
+      end
+
+      # git pull hands its repository and refspecs to an internal git fetch with no
+      # '--' before them, so the '--' this command emits does not stop git reading
+      # them as fetch options.
+      it 'raises ArgumentError for a repository that looks like an option' do
+        expect { command.call('--upload-pack=cmd') }.to raise_error(
+          ArgumentError, "operand :repository value '--upload-pack=cmd' looks like a command-line option"
+        )
+      end
+
+      it 'raises ArgumentError for a refspec that looks like an option' do
+        expect { command.call('origin', '--upload-pack=cmd') }.to raise_error(
+          ArgumentError, "operand :refspec contains option-like values: '--upload-pack=cmd'"
+        )
+      end
+
+      it 'raises ArgumentError for a later refspec that looks like an option' do
+        expect { command.call('origin', 'main', '-x') }.to raise_error(
+          ArgumentError, "operand :refspec contains option-like values: '-x'"
+        )
       end
     end
   end

@@ -186,6 +186,21 @@ RSpec.describe Git::Commands::Revert::Start do
         expect { command.call('abc123', unknown_opt: true) }
           .to raise_error(ArgumentError, /Unsupported options/)
       end
+
+      # git revert parses its commits a second time as revision arguments, after the
+      # '--' is gone, so the '--' this command emits does not stop git reading them
+      # as options (--output=<file> truncates the file, --all reverts every ref tip).
+      it 'raises ArgumentError for a commit that looks like an option' do
+        expect { command.call('--output=file') }.to raise_error(
+          ArgumentError, "operand :commit contains option-like values: '--output=file'"
+        )
+      end
+
+      it 'raises ArgumentError for a later commit that looks like an option' do
+        expect { command.call('abc123', '--all') }.to raise_error(
+          ArgumentError, "operand :commit contains option-like values: '--all'"
+        )
+      end
     end
   end
 end

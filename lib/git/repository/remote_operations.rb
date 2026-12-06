@@ -172,12 +172,15 @@ module Git
       #
       # @param remote [String, nil] the remote name or URL to pull from
       #
-      #   When nil, git uses the tracking remote for the current branch.
+      #   When nil, git uses the tracking remote for the current branch. A value
+      #   that starts with `-` is rejected.
       #
       # @param branch [String, nil] the remote branch name to pull
       #
-      #   When nil, git uses the tracking branch for the current branch.
-      #   A branch may not be specified without also specifying a remote.
+      #   When nil, git uses the tracking branch for the current branch. A branch
+      #   may not be specified without also specifying a remote. A value that starts
+      #   with `-` is rejected; pass a branch whose name starts with `-` in full, as
+      #   `refs/heads/<name>`.
       #
       # @param opts [Hash] options for the pull command
       #
@@ -189,6 +192,13 @@ module Git
       #
       # @raise [ArgumentError] when a branch is given without a remote, or when
       #   unsupported option keys are provided
+      #
+      # @raise [ArgumentError] when `remote` or `branch` starts with `-`
+      #
+      #   `git pull` hands both to an internal `git fetch` with no `--` before them,
+      #   so git would read such a value as a fetch option. Fetch options cannot be
+      #   passed this way: call {#fetch} with the options, then
+      #   {Git::Repository::Merging#merge}.
       #
       # @raise [Git::FailedError] when git exits with a non-zero status
       #
@@ -315,6 +325,8 @@ module Git
       #
       # @param name [String] the name for the new remote
       #
+      #   A remote name cannot start with `-`.
+      #
       # @param url [String, Git::Repository] the URL of the remote repository
       #
       #   A {Git::Repository} instance is accepted for local references and converted
@@ -334,6 +346,12 @@ module Git
       # @return [void]
       #
       # @raise [ArgumentError] when unsupported option keys are provided
+      #
+      # @raise [ArgumentError] when `name` starts with `-`
+      #
+      #   With `fetch: true`, `git remote add` hands the name to an internal
+      #   `git fetch` with no `--` before it, so git would read such a name as a
+      #   fetch option. The name is rejected without `:fetch` as well.
       #
       # @raise [Git::FailedError] if git exits with a non-zero exit status
       #

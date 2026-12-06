@@ -75,6 +75,21 @@ RSpec.describe Git::Commands::Remote::Update do
       it 'raises ArgumentError for unsupported options' do
         expect { command.call(no_query: true) }.to raise_error(ArgumentError, /unsupported/i)
       end
+
+      # git remote update hands its operands to an internal git fetch with no '--'
+      # before them, so the '--' this command emits does not stop git reading them
+      # as fetch options.
+      it 'raises ArgumentError for an operand that looks like an option' do
+        expect { command.call('--upload-pack=cmd') }.to raise_error(
+          ArgumentError, "operand :remote_or_group contains option-like values: '--upload-pack=cmd'"
+        )
+      end
+
+      it 'raises ArgumentError for a later operand that looks like an option' do
+        expect { command.call('origin', '-x') }.to raise_error(
+          ArgumentError, "operand :remote_or_group contains option-like values: '-x'"
+        )
+      end
     end
   end
 end

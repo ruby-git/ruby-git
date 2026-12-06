@@ -39,6 +39,45 @@ RSpec.describe Git::Repository::RemoteOperations, :integration do
   end
 
   # ---------------------------------------------------------------------------
+  # #pull — option-like remote and branch
+  # ---------------------------------------------------------------------------
+
+  describe '#pull' do
+    # `git pull` hands the remote and the branch to an internal `git fetch` with no
+    # `--` before them, so git would read either value as a fetch option. The value
+    # here names a command that creates the marker file: the file exists after the
+    # call only if git ran that command.
+    #
+    # These examples are an exception to the facade test conventions, which give a
+    # single-command method no integration test. The facade unit specs stub the
+    # command class, so only these examples fail if #pull stops passing the remote
+    # and the branch through the operands the command checks.
+    let(:payload_dir) { Dir.mktmpdir('payload') }
+    let(:marker) { File.join(payload_dir, 'marker') }
+    let(:option_like_value) { "--upload-pack=touch '#{marker}'; git-upload-pack" }
+
+    after do
+      FileUtils.rm_rf(payload_dir)
+    end
+
+    context 'when the remote looks like a command-line option' do
+      it 'raises ArgumentError before git can run the command the value names', :aggregate_failures do
+        expect { described_instance.pull(option_like_value) }
+          .to raise_error(ArgumentError, /operand :repository/)
+        expect(File.exist?(marker)).to be(false)
+      end
+    end
+
+    context 'when the branch looks like a command-line option' do
+      it 'raises ArgumentError before git can run the command the value names', :aggregate_failures do
+        expect { described_instance.pull('origin', option_like_value) }
+          .to raise_error(ArgumentError, /operand :refspec/)
+        expect(File.exist?(marker)).to be(false)
+      end
+    end
+  end
+
+  # ---------------------------------------------------------------------------
   # #remote_add — basic invocations
   # ---------------------------------------------------------------------------
 
@@ -56,6 +95,37 @@ RSpec.describe Git::Repository::RemoteOperations, :integration do
     it 'registers the remote so it appears in the repository config' do
       described_instance.remote_add('secondary', remote_dir)
       expect(described_instance.remote_list.map(&:name)).to include('secondary')
+    end
+
+    context 'when the name looks like a command-line option' do
+      # `git remote add -f` hands the name to an internal `git fetch` with no `--`
+      # before it. A remote name cannot contain a space, so the value names a script
+      # instead of a shell command line. The script creates the marker file: the file
+      # exists after the call only if git ran the script.
+      #
+      # This is an exception to the facade test conventions, which give a
+      # single-command method no integration test. The facade unit specs stub the
+      # command class, so only this example fails if #remote_add stops passing the
+      # name through the operand the command checks.
+      let(:payload_dir) { Dir.mktmpdir('payload') }
+      let(:marker) { File.join(payload_dir, 'marker') }
+      let(:script) { File.join(payload_dir, 'upload-pack') }
+      let(:option_like_name) { "--upload-pack=#{script}" }
+
+      before do
+        File.write(script, "#!/bin/sh\ntouch '#{marker}'\nexec git-upload-pack \"$@\"\n", mode: 'wb')
+        File.chmod(0o755, script)
+      end
+
+      after do
+        FileUtils.rm_rf(payload_dir)
+      end
+
+      it 'raises ArgumentError before git can run the script when fetch is true', :aggregate_failures do
+        expect { described_instance.remote_add(option_like_name, remote_dir, fetch: true) }
+          .to raise_error(ArgumentError, /operand :name/)
+        expect(File.exist?(marker)).to be(false)
+      end
     end
   end
 

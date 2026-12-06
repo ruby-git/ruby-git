@@ -356,5 +356,28 @@ RSpec.describe Git::Repository::Merging, :integration do
       expect { described_instance.revert(nil) }
         .to change { repo.log(10_000).execute.count }.by(1)
     end
+
+    context 'when the commitish looks like a command-line option' do
+      # `git revert` parses its commits a second time as revision arguments, where
+      # `--output=<file>` opens the file for writing. The file keeps its content
+      # only if git never saw the value as an option.
+      #
+      # This is an exception to the facade test conventions, which give a
+      # single-command method no integration test. The facade unit specs stub the
+      # command class, so only this example fails if #revert stops passing the
+      # commitish through the operand the command checks.
+      let(:output_dir) { Dir.mktmpdir('revert_output') }
+      let(:output_file) { File.join(output_dir, 'kept.txt') }
+
+      before { File.write(output_file, "kept\n", mode: 'wb') }
+
+      after { FileUtils.rm_rf(output_dir) }
+
+      it 'raises ArgumentError before git can open the file the value names', :aggregate_failures do
+        expect { described_instance.revert("--output=#{output_file}") }
+          .to raise_error(ArgumentError, /operand :commit/)
+        expect(File.binread(output_file)).to eq("kept\n")
+      end
+    end
   end
 end

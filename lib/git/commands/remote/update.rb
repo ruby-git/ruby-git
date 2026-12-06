@@ -40,7 +40,10 @@ module Git
 
           end_of_options
 
-          operand :remote_or_group, repeatable: true
+          # git remote update hands these to an internal git fetch with no '--'
+          # before them, so a value that starts with '-' would be read as a fetch
+          # option despite the '--' emitted here.
+          operand :remote_or_group, repeatable: true, reject_option_like: true
         end
 
         # @overload call(*remote_or_group, **options)
@@ -49,6 +52,8 @@ module Git
         #
         #   @param remote_or_group [Array<String>] zero or more remote names or
         #     remote group names
+        #
+        #     A value that starts with `-` is rejected.
         #
         #   @param options [Hash] command options
         #
@@ -65,6 +70,11 @@ module Git
         #   @return [Git::CommandLine::Result] the result of calling `git remote update`
         #
         # @raise [ArgumentError] if unsupported options are provided
+        #
+        # @raise [ArgumentError] if a remote or group name starts with `-`
+        #
+        #   `git remote update` hands the names to an internal `git fetch` with no
+        #   `--` before them, so git would read such a name as a fetch option.
         #
         # @raise [Git::FailedError] if git exits with a non-zero exit status
         #

@@ -108,10 +108,10 @@ RSpec.describe Git::Commands::Remote::Add do
 
     context 'with end-of-options separator' do
       it 'includes -- before the name and url operands' do
-        expect_command_capturing('remote', 'add', '--', '-weirdname', 'https://example.com/repo.git')
+        expect_command_capturing('remote', 'add', '--', 'origin', '-weird/url')
           .and_return(command_result)
 
-        command.call('-weirdname', 'https://example.com/repo.git')
+        command.call('origin', '-weird/url')
       end
     end
 
@@ -127,6 +127,21 @@ RSpec.describe Git::Commands::Remote::Add do
       it 'raises ArgumentError for unsupported options' do
         expect { command.call('origin', 'https://example.com/repo.git', prune: true) }
           .to raise_error(ArgumentError, /unsupported/i)
+      end
+
+      # git remote add --fetch hands the name to an internal git fetch with no '--'
+      # before it, so the '--' this command emits does not stop git reading the name
+      # as a fetch option. The name is rejected without :fetch as well.
+      it 'raises ArgumentError for a name that looks like an option' do
+        expect { command.call('--upload-pack=cmd', 'https://example.com/repo.git') }.to raise_error(
+          ArgumentError, "operand :name value '--upload-pack=cmd' looks like a command-line option"
+        )
+      end
+
+      it 'raises ArgumentError for a name that looks like an option when :fetch is given' do
+        expect { command.call('-x', 'https://example.com/repo.git', fetch: true) }.to raise_error(
+          ArgumentError, "operand :name value '-x' looks like a command-line option"
+        )
       end
     end
   end

@@ -270,6 +270,10 @@ module Git
     # - **skip_cli:** - ({#operand} only) Bind, validate, and expose an operand
     #   accessor without emitting that operand in {Bound#to_a}. Default is false.
     #
+    # - **reject_option_like:** - ({#operand} only) Reject a value that starts with
+    #   `-` even when the operand is declared after a `--` boundary. See
+    #   "Option-like Operand Rejection" below. Default is false.
+    #
     # @example Required option with non-nil value
     #   args_def = Arguments.define do
     #     value_option :upstream, inline: true, required: true, allow_nil: false
@@ -355,6 +359,26 @@ module Git
     # Operands **after** the `--` boundary are not validated (they represent
     # paths/filenames which may legitimately start with `-`). If no `--`
     # boundary exists in the definition, **all** operands are validated.
+    #
+    # The `--` protects an operand only while git itself honors it. Some git
+    # commands hand an operand to another git command, or parse it a second time,
+    # with no `--` before it, and git then reads a value that starts with `-` as an
+    # option. `git pull` does this with its repository and refspecs, which it passes
+    # to an internal `git fetch`. Declare such an operand with
+    # `reject_option_like: true`: it is then validated wherever it appears, and the
+    # `--` is still emitted.
+    #
+    # @example Operand after end_of_options that git forwards to another command
+    #   args_def = Arguments.define do
+    #     literal 'pull'
+    #     end_of_options
+    #     operand :repository, reject_option_like: true
+    #     operand :refspec, repeatable: true, reject_option_like: true
+    #   end
+    #   args_def.bind('origin', '--upload-pack=cmd')
+    #   #=> raise ArgumentError, "operand :refspec contains option-like values: '--upload-pack=cmd'"
+    #   args_def.bind('origin', 'refs/heads/-foo').to_a
+    #   # => ['pull', '--', 'origin', 'refs/heads/-foo']
     #
     # @example Operands before and after '--' end_of_options boundary
     #   args_def = Arguments.define do
@@ -1748,14 +1772,25 @@ module Git
       #   validation, and accessors but is omitted from CLI argv emission.
       #   Defaults to false.
       #
+      # @param reject_option_like [Boolean] whether a bound value that starts with
+      #   '-' is rejected even though the operand is declared after a '--'
+      #   boundary. Set it on an operand that git hands to another git command
+      #   without a '--' of its own, as `git pull` does with its repository and
+      #   refspecs. Defaults to false.
+      #
       # @return [void]
       #
-      # @raise [ArgumentError] during {#bind} if the operand appears before a '--'
-      #   boundary (or no boundary exists) and the bound value starts with '-'
+      # @raise [ArgumentError] during {#bind} if the bound value starts with '-' and
+      #   either the operand appears before a '--' boundary (or no boundary exists)
+      #   or the operand is declared with `reject_option_like: true`
       def operand(name, required: false, repeatable: false, default: nil, allow_nil: false,
-                  skip_cli: false)
+                  skip_cli: false, reject_option_like: false)
         validate_single_repeatable!(name) if repeatable
-        add_operand_definition(name, required, repeatable, default, allow_nil, skip_cli)
+        add_operand_definition(
+          name,
+          required: required, repeatable: repeatable, default: default, allow_nil: allow_nil,
+          skip_cli: skip_cli, reject_option_like: reject_option_like
+        )
       end
 
       # Bind positionals and options, returning a Bound object with accessor methods
@@ -2485,24 +2520,29 @@ module Git
       #
       # @param name [Symbol] the operand name
       #
-      # @param required [Boolean] whether the operand is required
+      # @param modifiers [Hash] the operand's modifiers, as given to {#operand}
       #
-      # @param repeatable [Boolean] whether the operand may accept multiple values
+      # @option modifiers [Boolean] :required whether the operand is required
       #
-      # @param default [Object] the default value when the operand is not provided
+      # @option modifiers [Boolean] :repeatable whether the operand may accept
+      #   multiple values
       #
-      # @param allow_nil [Boolean] whether nil is a permitted value
+      # @option modifiers [Object] :default the default value when the operand is
+      #   not provided
       #
-      # @param skip_cli [Boolean] whether to omit this operand from the CLI array
+      # @option modifiers [Boolean] :allow_nil whether nil is a permitted value
+      #
+      # @option modifiers [Boolean] :skip_cli whether to omit this operand from the
+      #   CLI array
+      #
+      # @option modifiers [Boolean] :reject_option_like whether a value that starts
+      #   with '-' is rejected wherever the operand is declared
       #
       # @return [void]
       #
       # @api private
-      def add_operand_definition(name, required, repeatable, default, allow_nil, skip_cli)
-        @operand_definitions << {
-          name: name, required: required, repeatable: repeatable,
-          default: default, allow_nil: allow_nil, skip_cli: skip_cli
-        }
+      def add_operand_definition(name, **modifiers)
+        @operand_definitions << { name: name, **modifiers }
         @ordered_definitions << { kind: :operand, name: name }
       end
 
@@ -3228,20 +3268,30 @@ module Git
       #
       # Operands appearing before a '--' separator boundary (or all operands
       # if no boundary exists) are validated to ensure they don't start with
-      # a hyphen, which could be misinterpreted as a git option.
+      # a hyphen, which could be misinterpreted as a git option. So is an
+      # operand declared with `reject_option_like: true`, wherever it appears.
       #
       # @param allocation [Hash{Symbol => Object}] the allocated operand values
       #
       # @return [void]
       #
-      # @raise [ArgumentError] if any pre-separator operand value starts with '-'
+      # @raise [ArgumentError] if any validated operand value starts with '-'
       #
       def validate_no_option_like_operands!(allocation)
-        pre_separator_operands = operand_names_before_separator
-        pre_separator_operands.each do |name|
+        (operand_names_before_separator | operand_names_rejecting_option_like).each do |name|
           value = allocation[name]
           check_operand_not_option_like(name, value)
         end
+      end
+
+      # Determine which operands are declared with `reject_option_like: true`
+      #
+      # These are validated whether or not a '--' separator boundary precedes them.
+      #
+      # @return [Array<Symbol>] operand names that are always validated
+      #
+      def operand_names_rejecting_option_like
+        @operand_definitions.select { |d| d[:reject_option_like] }.map { |d| d[:name] }
       end
 
       # Determine which operands appear before any '--' separator boundary
