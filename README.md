@@ -294,7 +294,7 @@ rescue Git::TimeoutError => e
   e.result.tap do |r|
     r.class #=> Git::CommandLineResult
     r.status #=> #<Process::Status: pid 62173 SIGKILL (signal 9)>
-    r.status.timeout? #=> true
+    r.status.timed_out? #=> true
     r.git_cmd # The git command ran as an array of strings
     r.stdout # The command's output to stdout until it was terminated
     r.stderr # The command's output to stderr until it was terminated
