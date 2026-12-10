@@ -277,6 +277,17 @@ every supported agent.
 Always edit the canonical file. The Claude Code side is a pointer in every case, so
 changes reach both agents without a sync step.
 
+The setup hook runs `bin/setup` once per checkout, when an agent session starts in
+it. No session starts in a worktree created part-way through a session, so the
+project instructions tell an agent to run the script on that worktree itself:
+`.github/hooks/run-bin-setup-once.sh <worktree>`. The same command sets up a worktree
+you create by hand.
+
+In a linked worktree the setup hook also turns on git's `extensions.worktreeConfig`
+and sets that worktree's own `core.hooksPath` to `.husky/_`, so its commits run the
+hooks of the branch it has checked out. Without that, every worktree runs the hooks
+of one checkout, and the `commit-msg` hook on `main` fails in a `5.x` worktree.
+
 One caveat: `.claude/skills` is a committed symlink. Git for Windows only
 materializes symlinks when `core.symlinks` is enabled (which requires Developer Mode
 or an elevated shell). Without it, Windows contributors get a plain text file there

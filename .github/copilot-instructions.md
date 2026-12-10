@@ -26,6 +26,14 @@ fine to use `#` in footer values such as `Closes: #999` or `Refs: #999`.
 - **RuboCop:** Use `RuboCop` for prose and `rubocop` for CLI or gem names. Never use
   `Rubocop`.
 
+## Worktrees
+
+After creating a git worktree, run `.github/hooks/run-bin-setup-once.sh <worktree>`
+from the checkout you are working in, before doing anything else in the new worktree.
+It runs `bin/setup` there and points the worktree at its own commit hooks. Without it
+the worktree has no gems and no commit-hook tooling, and a commit in a `5.x` worktree
+fails in the `commit-msg` hook from `main`.
+
 ## Branch & PR Strategy
 
 | Target | When |
