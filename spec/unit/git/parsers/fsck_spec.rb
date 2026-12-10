@@ -4,7 +4,7 @@ require 'spec_helper'
 require 'git/parsers/fsck'
 
 RSpec.describe Git::Parsers::Fsck do
-  # Use exactly 40-character SHAs as git requires
+  # SHA-1 object IDs
   let(:sha1) { 'abc123def456789012345678901234567890abcd' } # 40 chars
   let(:sha2) { 'def456789012345678901234567890abcdef0123' } # 40 chars
   let(:sha3) { '111222333444555666777888999000aaabbbcccd' } # 40 chars
@@ -150,6 +150,22 @@ RSpec.describe Git::Parsers::Fsck do
       expect(result.warnings.size).to eq(1)
       expect(result.root.size).to eq(1)
       expect(result.tagged.size).to eq(1)
+    end
+
+    it 'preserves full SHA-256 IDs across all finding lists' do
+      oid = '0123456789abcdef' * 4
+      stdout = <<~OUTPUT
+        dangling blob #{oid}
+        missing blob #{oid}
+        unreachable blob #{oid}
+        root #{oid}
+        tagged commit #{oid} (release) in #{oid}
+      OUTPUT
+      stderr = "warning in tree #{oid}: a warning\nerror in tree #{oid}: an error\n"
+
+      result = described_class.parse(stdout, exit_status: 2, stderr: stderr)
+
+      expect(result.to_h.values.map { |objects| objects.map(&:oid) }).to all(eq([oid]))
     end
 
     it 'returns empty result for empty output' do

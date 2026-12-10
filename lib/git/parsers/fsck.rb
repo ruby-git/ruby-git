@@ -30,12 +30,15 @@ module Git
     # @api private
     #
     module Fsck
+      # Full object ID in a SHA-1 or SHA-256 repository
+      OID = /[0-9a-f]{40}(?:[0-9a-f]{24})?/
+
       # Pattern matcher for dangling/missing/unreachable object lines
       # Matches lines like:
       #   dangling commit abc123...
       #   missing blob def456...
       #   unreachable tree 789abc... (name)
-      OBJECT_PATTERN = /\A(dangling|missing|unreachable) (\w+) ([0-9a-f]{40})(?: \((.+)\))?\z/
+      OBJECT_PATTERN = /\A(dangling|missing|unreachable) (\w+) (#{OID})(?: \((.+)\))?\z/
 
       # Pattern matcher for warning and error lines about an object, which git writes
       # to stderr
@@ -45,7 +48,7 @@ module Git
       #   error in blob abc123... (:path): message here
       #
       # The name is greedy because a path in it can contain `): `.
-      FINDING_PATTERN = /\A(warning|error) in (\w+) ([0-9a-f]{40})(?: \((.+)\))?: (.+)\z/
+      FINDING_PATTERN = /\A(warning|error) in (\w+) (#{OID})(?: \((.+)\))?: (.+)\z/
 
       # The result list for each kind of finding in {FINDING_PATTERN}
       FINDING_LISTS = { 'warning' => :warnings, 'error' => :errors }.freeze
@@ -53,12 +56,12 @@ module Git
       # Pattern matcher for root commit lines
       # Matches lines like:
       #   root abc123...
-      ROOT_PATTERN = /\Aroot ([0-9a-f]{40})\z/
+      ROOT_PATTERN = /\Aroot (#{OID})\z/
 
       # Pattern matcher for tagged object lines
       # Matches lines like:
       #   tagged commit abc123... (tagname) in def456...
-      TAGGED_PATTERN = /\Atagged (\w+) ([0-9a-f]{40}) \((.+)\) in ([0-9a-f]{40})\z/
+      TAGGED_PATTERN = /\Atagged (\w+) (#{OID}) \((.+)\) in (#{OID})\z/
 
       module_function
 

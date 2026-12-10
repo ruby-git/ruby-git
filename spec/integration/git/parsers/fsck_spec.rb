@@ -54,6 +54,20 @@ RSpec.describe Git::Parsers::Fsck, :integration do
       end
     end
 
+    context 'in a SHA-256 repository' do
+      let(:repo) do
+        Git::Commands::Init.new(Git::ExecutionContext::Global.new).call(repo_dir, object_format: 'sha256')
+        Git.open(repo_dir)
+      end
+
+      it 'returns the full object ID of a dangling blob' do
+        write_file('orphan.txt', 'orphaned content')
+        oid = execution_context.command_capturing('hash-object', '-w', File.join(repo_dir, 'orphan.txt')).stdout.strip
+
+        expect(repo.fsck.dangling).to contain_exactly(have_attributes(type: :blob, oid: oid))
+      end
+    end
+
     context 'with root commits' do
       before do
         write_file('file.txt', 'content')
@@ -72,10 +86,10 @@ RSpec.describe Git::Parsers::Fsck, :integration do
 
       it 'returns root commits as FsckObject with :commit type' do
         result = parse(git_fsck('--root'))
-        result.root.each do |obj|
-          expect(obj.type).to eq(:commit)
-          expect(obj.oid).to match(/^[0-9a-f]{40}$/)
-        end
+        expect(result.root).to contain_exactly(
+          have_attributes(type: :commit, oid: repo.rev_parse('main')),
+          have_attributes(type: :commit, oid: repo.rev_parse('HEAD'))
+        )
       end
     end
 
@@ -91,7 +105,7 @@ RSpec.describe Git::Parsers::Fsck, :integration do
         result = parse(git_fsck('--tags'))
         tag_obj = result.tagged.find { |t| t.name == 'v1.0.0' }
         expect(tag_obj).not_to be_nil
-        expect(tag_obj.oid).to match(/^[0-9a-f]{40}$/)
+        expect(tag_obj.oid).to eq(repo.rev_parse('HEAD'))
       end
     end
   end
