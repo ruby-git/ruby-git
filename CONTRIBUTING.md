@@ -1176,8 +1176,8 @@ $ GIT_PATH=/Users/james/Downloads/git-2.30.2/bin-wrappers bundle exec rake spec
 ### What ships in the gem
 
 `spec.files` in [`git.gemspec`](git.gemspec) is an **allowlist**: the released gem
-contains `lib/`, the documents [`.yardopts`](.yardopts) names as extra files, plus
-`UPGRADING.md` and the gemspec itself. Nothing else in the repository is published.
+contains `lib/`, the documents listed in `doc_files`, [`.yardopts`](.yardopts), and
+the gemspec itself. Nothing else in the repository is published.
 
 It used to be a denylist, which meant every new path was published by default. That
 shipped `.github/`, `tasks/`, the Husky hooks, and the `.claude/skills` symlink to
@@ -1190,12 +1190,13 @@ What this means when you add a file:
 
 - **Under `lib/`**: nothing to do; it ships automatically.
 - **A new top-level document**: add it to `doc_files` in the gemspec if users should
-  get it, and to `.yardopts` if rubydoc.info should render it. The two lists are
-  checked against each other, so a file in `.yardopts` but not the gem fails the
-  suite rather than becoming a broken documentation link.
+  get it, and to `.yardopts` if rubydoc.info should render it. rubydoc.info builds
+  the docs from the gem, so a file in `.yardopts` but not in `doc_files` would be
+  missing from the published docs. `rake test:gem_docs` catches that: it unpacks
+  the built gem and builds the YARD docs there, and fails on any warning.
 - **Anything else**: it stays out of the gem, which is almost always what you want.
 
-[`spec/unit/gemspec_spec.rb`](spec/unit/gemspec_spec.rb) enforces all of this: every
+[`spec/unit/gemspec_spec.rb`](spec/unit/gemspec_spec.rb) enforces the rest: every
 tracked file under `lib/` is present, no symlink is, and nothing outside `lib/` and
 the project root is.
 

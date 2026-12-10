@@ -112,9 +112,10 @@ Gem::Specification.new do |spec|
   # symlink, and every tracked file under lib/ must be present, so the allowlist
   # cannot quietly drop runtime code.
   #
-  # doc_files must stay in sync with the extra files named in .yardopts -- those are
-  # what rubydoc.info renders for the published documentation, so a file listed there
-  # but absent from the gem becomes a broken link.
+  # doc_files must include every extra file named in .yardopts. rubydoc.info builds
+  # the published documentation from the gem, so a file listed there but absent from
+  # the gem is missing from the docs. `rake test:gem_docs` builds the docs from the
+  # built gem and fails when one is missing.
   doc_files = %w[
     AI_POLICY.md
     CHANGELOG.md

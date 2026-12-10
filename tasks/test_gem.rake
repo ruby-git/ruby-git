@@ -12,3 +12,16 @@ task 'test:gem' do
 
   puts 'Gem Test Succeeded'
 end
+
+# Documentation hosts build on MRI, and the docs toolchain is not a development
+# dependency on JRuby or TruffleRuby (see tasks/yard.rake).
+unless RUBY_PLATFORM == 'java' || RUBY_ENGINE == 'truffleruby'
+  require_relative 'support/packaged_docs_check'
+
+  desc 'Build the YARD docs from the built gem, as rubydoc.info does'
+  task 'test:gem_docs' => :build do
+    PackagedDocsCheck.run(File.join('pkg', "#{Bundler::GemHelper.gemspec.full_name}.gem"))
+
+    puts 'Gem Docs Test Succeeded'
+  end
+end
