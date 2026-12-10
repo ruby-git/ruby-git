@@ -5,6 +5,22 @@
 
 # Change Log
 
+## [5.7.2](https://github.com/ruby-git/ruby-git/compare/v5.7.1...v5.7.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **commands:** Reject option-like values git reads as options despite the -- separator ([3b48ab4](https://github.com/ruby-git/ruby-git/commit/3b48ab427b7f6c90008a5ffb75abca51a30ee2e3))
+
+
+### Other Changes
+
+* **export:** Skip the :revision example on git older than 2.49.0 ([c2cc111](https://github.com/ruby-git/ruby-git/commit/c2cc11100e3a153c4777c085c416b28755e37827)), closes [#1952](https://github.com/ruby-git/ruby-git/issues/1952)
+* Name only 5.x in this branch's workflow triggers ([43919ac](https://github.com/ruby-git/ruby-git/commit/43919ac49d9181ba0144266de935f85770cd33b6))
+* **readme:** Update the release support policy now that v6.0.0 has shipped ([ba688d4](https://github.com/ruby-git/ruby-git/commit/ba688d4816c26f2c467c05e2da03a8c99b5b1053))
+* Run the JRuby and TruffleRuby jobs on ubuntu-24.04 ([22261df](https://github.com/ruby-git/ruby-git/commit/22261dfb5f0ca4755dbdebe1a580d6ee5e0b7d83))
+* Use timed_out? in the README timeout example ([1dbc980](https://github.com/ruby-git/ruby-git/commit/1dbc980323fe2f9312853dc29caf69ae8392d539))
+
 ## [5.7.1](https://github.com/ruby-git/ruby-git/compare/v5.7.0...v5.7.1) (2026-10-28)
 
 
