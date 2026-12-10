@@ -13,6 +13,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Release PRs: every job below is skipped on a release-please PR, which changes only
+# the changelog and the version. A skipped job reports as skipped, and a branch ruleset
+# counts a skipped required check as passing. So the skip applies only when the PR's
+# branch is in this repository and its name starts with `release-please--`. Only
+# someone with write access can create such a branch. Without the repository test, a PR
+# from a fork could name its branch `release-please--anything` and pass every required
+# check without running one.
+
 jobs:
   # RuboCop and YARD analyze source text, so their results do not depend on the
   # runtime executing them: RuboCop's verdict is fixed by TargetRubyVersion in
@@ -32,7 +40,9 @@ jobs:
     # Skip this job if triggered by a release PR
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))
+      (github.event_name == 'pull_request' &&
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
 
@@ -62,7 +72,9 @@ jobs:
     # Skip this job if triggered by a release PR
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))
+      (github.event_name == 'pull_request' &&
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
 
@@ -99,7 +111,9 @@ jobs:
     # Skip this job if triggered by a release PR
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))
+      (github.event_name == 'pull_request' &&
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ${{ matrix.operating-system }}
     env: { JAVA_OPTS: -Djdk.io.File.enableADS=true }
@@ -202,7 +216,9 @@ jobs:
     if: >-
       always() &&
       (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !startsWith(github.event.pull_request.head.ref, 'release-please--')))
+      (github.event_name == 'pull_request' &&
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release-please--'))))
 
     runs-on: ubuntu-latest
 
@@ -236,7 +252,9 @@ jobs:
     # Skip this job if triggered by a release PR
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))
+      (github.event_name == 'pull_request' &&
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
 
@@ -349,7 +367,9 @@ jobs:
     # Skip this job if triggered by a release PR
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && !startsWith(github.event.pull_request.head.ref, 'release-please--'))
+      (github.event_name == 'pull_request' &&
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
 
