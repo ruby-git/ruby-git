@@ -8,8 +8,10 @@ Dir.glob('tasks/**/*.rake').each { |r| load r }
 default_tasks = %i[spec:unit spec:integration rubocop markdown:links]
 default_tasks << :yard if Rake::Task.task_defined?(:yard)
 default_tasks << :build
+# tasks/test_gem.rake defines test:gem_docs only where the docs toolchain is installed
+default_tasks << 'test:gem_docs' if Rake::Task.task_defined?('test:gem_docs')
 
-desc 'Run all CI tasks (tests, linters, yard, and build)'
+desc 'Run all CI tasks (tests, linters, yard, build, and the docs build from the gem)'
 task default: default_tasks
 
 module Rake

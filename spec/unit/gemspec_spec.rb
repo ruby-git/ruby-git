@@ -42,19 +42,6 @@ RSpec.describe 'git.gemspec' do
     expect(gemspec.files).to include(*lib_files)
   end
 
-  it 'ships every extra file named in .yardopts' do
-    # rubydoc.info renders these from the installed gem, so one missing here is a
-    # broken link in the published documentation. In .yardopts a lone "-" separates
-    # the YARD options from the list of extra files.
-    extra_files = File.readlines(File.join(project_root, '.yardopts'), chomp: true)
-                      .drop_while { |line| line != '-' }
-                      .drop(1)
-                      .reject(&:empty?)
-
-    expect(extra_files).not_to be_empty
-    expect(gemspec.files).to include(*extra_files)
-  end
-
   it 'ships nothing outside lib/ and the project root' do
     expect(gemspec.files.reject { |f| f.start_with?('lib/') }).to all(satisfy { |f| !f.include?('/') })
   end

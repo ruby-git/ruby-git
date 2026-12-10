@@ -81,6 +81,12 @@ jobs:
         run: bundle exec rake yard:example-test
         timeout-minutes: 15
 
+      # rubydoc.info builds the published docs from the gem, not from the checkout
+      - name: Build YARD Docs From the Gem
+        if: ${{ !cancelled() }}
+        run: bundle exec rake test:gem_docs
+        timeout-minutes: 15
+
   # Lint the workflow files with actionlint. Run the same check locally with:
   #
   #     rake lint:actions
