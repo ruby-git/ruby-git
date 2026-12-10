@@ -264,7 +264,10 @@ module Git
       #   * `author` — author identity string and timestamp
       #   * `committer` — committer identity string and timestamp
       #   * `message` — the commit message (includes trailing newline)
-      #   * `gpgsig` — the cryptographic signature (signed commits only)
+      #   * `gpgsig` — the cryptographic signature (signed commits in a SHA-1
+      #     repository only)
+      #   * `gpgsig-sha256` — the cryptographic signature (signed commits in a
+      #     SHA-256 repository only)
       #   * `sha` — the `object` argument as passed by the caller
       #
       # @raise [Git::FailedError] if git exits with a non-zero exit status

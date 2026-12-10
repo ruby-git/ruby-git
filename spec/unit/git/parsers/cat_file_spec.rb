@@ -109,6 +109,54 @@ RSpec.describe Git::Parsers::CatFile do
         expect(result['message']).to eq("Signed commit message\n")
       end
     end
+
+    context 'with a signed commit in a SHA-256 repository (gpgsig-sha256 header)' do
+      subject(:result) do
+        lines = [
+          'tree abc123',
+          'author A <a@example.com> 1 +0000',
+          'committer A <a@example.com> 1 +0000',
+          'gpgsig-sha256 -----BEGIN SSH SIGNATURE-----',
+          ' U1NIU0lHAAAAAQ...',
+          ' -----END SSH SIGNATURE-----',
+          '',
+          'Signed commit message'
+        ]
+        described_class.parse_commit(lines, 'HEAD')
+      end
+
+      it 'returns the signature under the gpgsig-sha256 key' do
+        expect(result['gpgsig-sha256']).to eq(
+          "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQ...\n-----END SSH SIGNATURE-----"
+        )
+      end
+
+      it 'does not include the signature text in the commit message' do
+        expect(result['message']).to eq("Signed commit message\n")
+      end
+
+      it 'still returns the headers that come before the signature' do
+        expect(result).to include('tree' => 'abc123', 'committer' => 'A <a@example.com> 1 +0000')
+      end
+    end
+
+    context 'with a header that follows the signature' do
+      subject(:result) do
+        lines = [
+          'tree abc123',
+          'gpgsig-sha256 -----BEGIN SSH SIGNATURE-----',
+          ' -----END SSH SIGNATURE-----',
+          'encoding ISO-8859-1',
+          '',
+          'Message'
+        ]
+        described_class.parse_commit(lines, 'HEAD')
+      end
+
+      it 'returns that header' do
+        expect(result['encoding']).to eq('ISO-8859-1')
+      end
+    end
   end
 
   describe '.parse_tag' do
@@ -172,6 +220,32 @@ RSpec.describe Git::Parsers::CatFile do
   end
 
   describe '.each_header' do
+    it 'treats every line before the blank line as a header, whatever its name' do
+      lines = ['x.custom+header value', 'type commit', '', 'message']
+
+      headers = {}
+      described_class.each_header(lines) { |key, value| headers[key] = value }
+
+      expect(headers).to eq('x.custom+header' => 'value', 'type' => 'commit')
+    end
+
+    it 'yields an empty value for a header line that has no value' do
+      lines = ['valueless', 'type commit', '', 'message']
+
+      headers = {}
+      described_class.each_header(lines) { |key, value| headers[key] = value }
+
+      expect(headers).to eq('valueless' => '', 'type' => 'commit')
+    end
+
+    it 'consumes the blank line and leaves only the message lines' do
+      lines = ['x.custom+header value', '', 'message', '', 'more']
+
+      described_class.each_header(lines) { |_key, _value| nil }
+
+      expect(lines).to eq(['message', '', 'more'])
+    end
+
     it 'stops cleanly when a header line is the last line (no trailing separator)' do
       lines = ['type commit']
 
