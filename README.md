@@ -140,36 +140,47 @@ Configure the git gem:
 ```ruby
 Git.configure do |config|
   config.binary_path = '/usr/local/bin/git'
-  config.git_ssh = 'ssh -i ~/.ssh/id_rsa'
+  config.git_ssh = '/path/to/ssh-wrapper'
 end
 
 # or
 
 Git.config.binary_path = '/usr/local/bin/git'
-Git.config.git_ssh = 'ssh -i ~/.ssh/id_rsa'
+Git.config.git_ssh = '/path/to/ssh-wrapper'
+```
+
+The gem passes `git_ssh` to git as `GIT_SSH`, and git runs that value as a
+program, not as a shell command, so put any `ssh` arguments in an executable
+wrapper script:
+
+```sh
+#!/bin/sh
+exec ssh -i /path/to/private_key "$@"
 ```
 
 How SSH configuration is determined:
 
 - If the API call does not specify `git_ssh`, the gem uses the global config
   (`Git.configure { |c| c.git_ssh = ... }`).
-- If the call specifies `git_ssh: nil`, the gem disables SSH for that instance and
-  uses no SSH key or script.
+- If the call specifies `git_ssh: nil`, the gem unsets `GIT_SSH` for that
+  instance, so git uses its default `ssh` command.
 - If `git_ssh` is a non-empty string, the gem uses it for that instance instead of
   the global config.
+- `GIT_SSH_COMMAND` in the environment and git's `core.sshCommand` setting take
+  precedence over `GIT_SSH`, so either one overrides `git_ssh`, even `git_ssh: nil`.
 
 You can also specify a custom SSH script on a per-repository basis:
 
 ```ruby
-# Use a specific SSH key for a single repository
-git = Git.open('/path/to/repo', git_ssh: 'ssh -i /path/to/private_key')
+# Use a specific SSH wrapper for a single repository
+git = Git.open('/path/to/repo', git_ssh: '/path/to/ssh-wrapper')
 
 # Or when cloning
 git = Git.clone('git@github.com:user/repo.git', 'local-dir',
-                git_ssh: 'ssh -i /path/to/private_key')
+                git_ssh: '/path/to/ssh-wrapper')
 
 # Or when initializing
-git = Git.init('new-repo', git_ssh: 'ssh -i /path/to/private_key')
+git = Git.init('new-repo', git_ssh: '/path/to/ssh-wrapper')
 ```
 
 This matters in multi-threaded applications where different repositories need
@@ -286,7 +297,7 @@ rescue Git::TimeoutError => e
   e.result.tap do |r|
     r.class #=> Git::CommandLine::Result
     r.status #=> #<Process::Status: pid 62173 SIGKILL (signal 9)>
-    r.status.timeout? #=> true
+    r.status.timed_out? #=> true
     r.git_cmd # The git command ran as an array of strings
     r.stdout # The command's output to stdout until it was terminated
     r.stderr # The command's output to stderr until it was terminated
@@ -415,6 +426,7 @@ opening issues or pull requests.
 | [CODE_OF_CONDUCT](CODE_OF_CONDUCT.md) | We follow the Ruby community Code of Conduct; expect respectful, harassment-free participation and report concerns to maintainers. |
 | [CONTRIBUTING](CONTRIBUTING.md) | How to report issues, submit PRs with Conventional Commits, meet coding/testing standards, and follow the Code of Conduct. |
 | [AI_POLICY](AI_POLICY.md) | AI-assisted contributions are welcome. Contributors are expected to read and apply the AI Policy, and ensure any AI-assisted work meets our quality, security, and licensing standards. |
+| [SECURITY](SECURITY.md) | Security fixes are released only for supported release series. How to report a vulnerability privately. |
 | [Ruby version support policy](#ruby-version-support-policy) | Supported Ruby runtimes and platforms; bump decisions and CI coverage expectations. |
 | [Git version support policy](#git-version-support-policy) | Minimum supported git version and how version bumps are communicated and enforced. |
 | [Deprecation policy](#deprecation-policy) | When an API may be removed, what a deprecation warning says, and how to upgrade across a major version. |
