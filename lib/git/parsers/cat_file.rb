@@ -13,12 +13,6 @@ module Git
     module CatFile
       module_function
 
-      # Matches a single `git cat-file` header line
-      #
-      # @api private
-      #
-      CAT_FILE_HEADER_LINE = /\A(?<key>\w+) (?<value>.*)\z/
-
       # Parse `git cat-file commit` output into a structured Hash
       #
       # @param lines [Array<String>] mutable cat-file output lines, consumed
@@ -80,9 +74,12 @@ module Git
 
       # Yields parsed header key/value pairs from `git cat-file` output lines
       #
-      # Consumes header lines from the front of `lines` until a blank line is
-      # encountered. Continuation lines that begin with a space are folded
-      # into the previous header value using newline separators.
+      # Consumes lines from the front of `lines` up to and including the blank
+      # line that ends the headers. Every line before it is a header: the name
+      # is the text before the first space and the value is the rest, so a name
+      # may contain any character but a space (`gpgsig-sha256`, for example).
+      # Continuation lines that begin with a space are folded into the previous
+      # header value using newline separators.
       #
       # @param lines [Array<String>] mutable output lines from a cat-file response
       #
@@ -99,9 +96,9 @@ module Git
       # @api private
       #
       def each_header(lines)
-        while (line = lines.shift) && (match = CAT_FILE_HEADER_LINE.match(line))
-          key = match[:key]
-          value_lines = [match[:value]]
+        while (line = lines.shift) && !line.empty?
+          key, _, value = line.partition(' ')
+          value_lines = [value]
           value_lines << lines.shift.lstrip while lines.first&.start_with?(' ')
           yield key, value_lines.join("\n")
         end
