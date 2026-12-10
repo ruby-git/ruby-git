@@ -1,3 +1,8 @@
+<!--
+# @markup markdown
+# @title Upgrading the git gem
+-->
+
 # Upgrading the `git` gem
 
 This document covers breaking changes and migration steps when upgrading the
