@@ -297,7 +297,7 @@ rescue Git::TimeoutError => e
   e.result.tap do |r|
     r.class #=> Git::CommandLine::Result
     r.status #=> #<Process::Status: pid 62173 SIGKILL (signal 9)>
-    r.status.timeout? #=> true
+    r.status.timed_out? #=> true
     r.git_cmd # The git command ran as an array of strings
     r.stdout # The command's output to stdout until it was terminated
     r.stderr # The command's output to stderr until it was terminated
@@ -426,6 +426,7 @@ opening issues or pull requests.
 | [CODE_OF_CONDUCT](CODE_OF_CONDUCT.md) | We follow the Ruby community Code of Conduct; expect respectful, harassment-free participation and report concerns to maintainers. |
 | [CONTRIBUTING](CONTRIBUTING.md) | How to report issues, submit PRs with Conventional Commits, meet coding/testing standards, and follow the Code of Conduct. |
 | [AI_POLICY](AI_POLICY.md) | AI-assisted contributions are welcome. Contributors are expected to read and apply the AI Policy, and ensure any AI-assisted work meets our quality, security, and licensing standards. |
+| [SECURITY](SECURITY.md) | Security fixes are released only for supported release series. How to report a vulnerability privately. |
 | [Ruby version support policy](#ruby-version-support-policy) | Supported Ruby runtimes and platforms; bump decisions and CI coverage expectations. |
 | [Git version support policy](#git-version-support-policy) | Minimum supported git version and how version bumps are communicated and enforced. |
 | [Deprecation policy](#deprecation-policy) | When an API may be removed, what a deprecation warning says, and how to upgrade across a major version. |
