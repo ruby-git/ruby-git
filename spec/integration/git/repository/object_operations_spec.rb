@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'git/execution_context/global'
 require 'git/repository'
 require 'git/repository/object_operations'
 
@@ -77,6 +78,15 @@ RSpec.describe Git::Repository::ObjectOperations, :integration do
     context 'with a real SSH-signed commit',
             if: !Gem.win_platform?,
             skip: unless_command('ssh-keygen', 'SSH commit signing') do
+      # Each context below names its object format, so both are covered whatever
+      # GIT_DEFAULT_HASH is set to. The Git.init facade has no option for the
+      # format, so git init runs through command_capturing.
+      let(:repo) do
+        Git::ExecutionContext::Global.new.command_capturing(
+          'init', "--initial-branch=#{initial_branch}", "--object-format=#{object_format}", repo_dir
+        )
+        Git.open(repo_dir)
+      end
       let(:ssh_key_file) { File.join(repo_dir, '.git', 'test-key') }
 
       before do
@@ -90,11 +100,27 @@ RSpec.describe Git::Repository::ObjectOperations, :integration do
         execution_context.command_capturing('commit', '-S', '-m', 'Signed, sealed, delivered')
       end
 
-      it 'parses the gpgsig header as an SSH signature and the message correctly' do
-        result = described_instance.cat_file_commit('HEAD')
+      context 'with a SHA-1 repository' do
+        let(:object_format) { 'sha1' }
 
-        expect(result['gpgsig']).to match(/-----BEGIN SSH SIGNATURE-----.*-----END SSH SIGNATURE-----/m)
-        expect(result['message']).to eq("Signed, sealed, delivered\n")
+        it 'returns the signature under gpgsig and only the commit message as the message' do
+          result = described_instance.cat_file_commit('HEAD')
+
+          expect(result['gpgsig']).to match(/\A-----BEGIN SSH SIGNATURE-----.*-----END SSH SIGNATURE-----\z/m)
+          expect(result['message']).to eq("Signed, sealed, delivered\n")
+        end
+      end
+
+      context 'with a SHA-256 repository' do
+        let(:object_format) { 'sha256' }
+
+        it 'returns the signature under gpgsig-sha256 and only the commit message as the message' do
+          result = described_instance.cat_file_commit('HEAD')
+
+          expect(result['gpgsig-sha256'])
+            .to match(/\A-----BEGIN SSH SIGNATURE-----.*-----END SSH SIGNATURE-----\z/m)
+          expect(result['message']).to eq("Signed, sealed, delivered\n")
+        end
       end
     end
   end
