@@ -16,6 +16,7 @@ require 'git/parsers/cat_file'
 require 'git/parsers/grep'
 require 'git/parsers/ls_tree'
 require 'git/parsers/tag'
+require 'git/path_resolver'
 require 'git/repository/shared_private'
 require 'git/system_call_guard'
 require 'git/escaped_path'
@@ -592,15 +593,21 @@ module Git
       # @raise [ArgumentError] if `file` is an existing directory
       #
       # @raise [ArgumentError] if `file` begins with `~name` and `name` is not a
-      #   user, because the staging directory is chosen with `File.expand_path`
+      #   user, because the staging directory is chosen by expanding `file`
       #
       # @raise [Git::FailedError] if git exits with a non-zero exit status
       #
       # @raise [Git::Error] if the archive file cannot be written or gzip
-      #   compression fails
+      #   compression fails, which includes a `..` in `file` that comes directly
+      #   after a symlink that cannot be followed
       #
       # @note A failure leaves nothing behind: the staging and temporary files
       #   are removed and an existing `file` is not replaced.
+      #
+      # @note The archive is staged in the directory the operating system
+      #   resolves the parent of `file` to. With `link` pointing into another
+      #   filesystem, `link/../out.zip` is staged on that filesystem, where the
+      #   final rename is atomic.
       #
       # @see https://git-scm.com/docs/git-archive git-archive documentation
       #
@@ -1068,7 +1075,13 @@ module Git
         # so that {#atomic_replace} can use an atomic rename that
         # requires no extra disk space.
         #
-        # `File.expand_path` reads a leading `~` that the rename does not. Using
+        # The parent is found with {Git::PathResolver.resolve_path}, so a `..`
+        # directly after a symlink steps out of the link's real target, which is
+        # where the rename puts the destination (ADR-0012). The caller runs
+        # inside {Git::SystemCallGuard}, which converts the error from a link
+        # that cannot be followed.
+        #
+        # The expansion reads a leading `~` that the rename does not. Using
         # `File.absolute_path` would stop that, but it changes which exception
         # `~name` raises, so it waits for the next major (ADR-0011).
         #
@@ -1076,12 +1089,19 @@ module Git
         #
         # @return [String] directory path to pass to `Tempfile.create`
         #
+        # @raise [ArgumentError] if `file` begins with `~name` and `name` is not
+        #   a user
+        #
+        # @raise [SystemCallError] if the process working directory has been
+        #   removed, or if a `..` in `file` comes directly after a symlink that
+        #   cannot be followed
+        #
         # @api private
         #
         def staging_dir_for(file)
           return Dir.tmpdir unless file
 
-          File.dirname(File.expand_path(file))
+          File.dirname(Git::PathResolver.resolve_path(file))
         end
 
         # Write a git archive, staging it in a temporary file first

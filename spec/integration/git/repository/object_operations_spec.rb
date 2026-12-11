@@ -277,6 +277,25 @@ RSpec.describe Git::Repository::ObjectOperations, :integration do
       end
     end
 
+    # Mode 0555 does not stop root, so staging beside the link would succeed and show nothing
+    context 'when a .. in the output file comes directly after a symlink',
+            skip: unless_symlinks('A .. directly after a symlink') ||
+                  (Process.euid.zero? && 'A read-only directory does not stop root') do
+      include_context 'in a directory tree with a symlink'
+
+      # Removing `link/..` as text names the directory holding the link. Making that
+      # directory read-only shows the archive is staged beside the link's target instead.
+      before { File.chmod(0o555, link_parent) }
+
+      after { File.chmod(0o755, link_parent) }
+
+      it 'stages and writes the archive beside the target of the link' do
+        described_instance.archive('HEAD', File.join(link, '..', 'out.zip'))
+
+        expect(File.size(File.join(real_parent, 'out.zip'))).to be_positive
+      end
+    end
+
     context 'with an explicit output file' do
       let(:tmpfile) do
         t = Tempfile.new('archive_test')

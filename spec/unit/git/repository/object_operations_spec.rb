@@ -1096,6 +1096,48 @@ RSpec.describe Git::Repository::ObjectOperations do
       end
     end
 
+    context 'with a destination whose real parent directory differs from the one in its text' do
+      let(:tmp_dir) { Dir.mktmpdir('archive_unit') }
+      let(:real_parent) { File.join(tmp_dir, 'real') }
+      let(:dest) { File.join(tmp_dir, 'out.zip') }
+
+      # Git::PathResolver.resolve_path is stubbed: its own spec covers how a
+      # symlink before a .. is followed. The directories are real because the
+      # staging file is created and renamed for real, as in the contexts above.
+      before { FileUtils.mkdir_p(real_parent) }
+
+      after { FileUtils.rm_rf(tmp_dir) }
+
+      context 'when the path resolves' do
+        before do
+          allow(Git::PathResolver).to receive(:resolve_path).with(dest).and_return(File.join(real_parent, 'out.zip'))
+        end
+
+        it 'stages the archive in the real parent directory of the destination' do
+          expect(Tempfile).to receive(:create).with('archive', real_parent).and_call_original
+          described_instance.archive('HEAD', dest)
+        end
+      end
+
+      context 'when the path cannot be resolved' do
+        before do
+          allow(Git::PathResolver).to receive(:resolve_path).with(dest).and_raise(Errno::ENOENT, 'link')
+        end
+
+        it 'raises Git::Error with the system error as cause' do
+          expect { described_instance.archive('HEAD', dest) }
+            .to raise_error(Git::Error, /Failed to write the archive.*link/) do |error|
+              expect(error.cause).to be_a(Errno::ENOENT)
+            end
+        end
+
+        it 'creates no staging file' do
+          expect(Tempfile).not_to receive(:create)
+          expect { described_instance.archive('HEAD', dest) }.to raise_error(Git::Error)
+        end
+      end
+    end
+
     context 'when creating the staging temp file raises before assignment' do
       before do
         allow(Tempfile).to receive(:create).with('archive', anything)
