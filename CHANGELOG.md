@@ -5,6 +5,21 @@
 
 # Change Log
 
+## [5.7.3](https://github.com/ruby-git/ruby-git/compare/v5.7.2...v5.7.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **cat-file:** Keep the signature out of the message of a signed SHA-256 commit ([72d2041](https://github.com/ruby-git/ruby-git/commit/72d2041b1cd0bfb8b201dab61027ffd28c92c0ae)), closes [#1969](https://github.com/ruby-git/ruby-git/issues/1969)
+* **deps:** Require process_executer 4.1.2 so a failed spawn on Windows does not leak GIT_DIR ([271b9dc](https://github.com/ruby-git/ruby-git/commit/271b9dcff8957a21140a847f465e75d68f702b04)), closes [#1961](https://github.com/ruby-git/ruby-git/issues/1961)
+
+
+### Other Changes
+
+* Give a linked worktree its own hooks path when the setup hook runs ([f71a008](https://github.com/ruby-git/ruby-git/commit/f71a008f7cd26e13ac7d28af84395a7d09307b72))
+* Retry the German language pack install and fail the update on a fetch error ([8d65d16](https://github.com/ruby-git/ruby-git/commit/8d65d166e8cd7e51a05173eb63b7bc9cbcbb825c))
+* Skip jobs on a release PR only when its branch is in this repository ([86b34c4](https://github.com/ruby-git/ruby-git/commit/86b34c485e4aa9f0490c58224fc90da3f678a6a8))
+
 ## [5.7.2](https://github.com/ruby-git/ruby-git/compare/v5.7.1...v5.7.2) (2026-12-10)
 
 
