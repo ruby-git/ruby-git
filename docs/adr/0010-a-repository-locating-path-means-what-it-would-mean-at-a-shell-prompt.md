@@ -1,5 +1,8 @@
 # A repository-locating path means what it would mean at a shell prompt
 
+Part 3, where it says the `..` normalization is lexical, is superseded by
+[ADR-0012](0012-a-dot-dot-directly-after-a-symlink-follows-the-link.md)
+
 A path a caller gives to a factory method (`Git.open`, `Git.bare`, `Git.init`, or
 `Git.clone`) to locate a repository means what it would mean typed at a shell prompt in
 the process working directory at the time of the call, or in `:chdir` for `Git.clone`.

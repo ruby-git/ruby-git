@@ -357,6 +357,12 @@ Converting errors from outside the gem:
   `Git.clone`; every other path, including `binary_path`, `git_ssh`, and the `Git.clone`
   source, is used as given
   ([ADR-0011](../../../docs/adr/0011-a-leading-tilde-is-expanded-only-in-a-path-a-repository-is-bound-to.md))
+- In those same paths, a relative `gitdir:` pointer target, and the `archive` staging
+  directory, `..` is removed as text, except directly after a symlink on Linux and
+  macOS: there it steps out of the link's real target, and raises when the link can't
+  be followed. Expand them with `Git::PathResolver.expand_path` or
+  `Git::PathResolver.resolve_path`, never a bare `File.expand_path`
+  ([ADR-0012](../../../docs/adr/0012-a-dot-dot-directly-after-a-symlink-follows-the-link.md))
 - Paths stored as `Pathname` objects on `Git::Repository`
 - `Git::EscapedPath` for paths with special characters
 - Handle Windows path separators; test with Unicode filenames
