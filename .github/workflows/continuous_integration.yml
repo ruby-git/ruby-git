@@ -284,12 +284,21 @@ jobs:
       # only consulted for logins that do not already set LANG and LC_ALL, and this job
       # sets both explicitly.
       #
-      # The two apt settings below exist because this step reaches out to the Ubuntu
-      # archive, which is the only part of this job that can fail for reasons that have
-      # nothing to do with the code under test:
+      # This step reaches out to the Ubuntu archive, which is the only part of this job
+      # that can fail for reasons that have nothing to do with the code under test. Four
+      # things below are there for that:
       #
       #   * `Acquire::Retries` retries an individual download that fails outright,
       #     rather than failing the job on one unlucky mirror.
+      #   * `APT::Update::Error-Mode=any` makes `apt-get update` exit non-zero when it
+      #     cannot fetch an index. By default it warns, exits 0, and leaves old or
+      #     missing package lists behind, and the install then fails with "Unable to
+      #     locate package".
+      #   * The loop runs the update and the install up to three times, 20 seconds
+      #     apart. It covers what the two settings above cannot: run 48657681692 failed
+      #     with "Unable to locate package language-pack-de" after an update that
+      #     reported no fetch failure at all, which a mirror part-way through a sync
+      #     can cause.
       #   * `timeout-minutes` bounds a mirror that accepts the connection and then
       #     stops responding, which retries cannot help with. Without it the step
       #     inherits the 6 hour job default: run 32087601711 sat here for 12 minutes
@@ -300,8 +309,18 @@ jobs:
       - name: Install the German locale and message catalogs
         timeout-minutes: 5
         run: |
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends language-pack-de
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update -qq &&
+              sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends language-pack-de; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Could not install language-pack-de in 3 attempts"
+              exit 1
+            fi
+            echo "Attempt $attempt to install language-pack-de failed. Trying again in 20 seconds."
+            sleep 20
+          done
           sudo locale-gen de_DE.UTF-8
 
       # Ruby 3.4 to share the bundler cache the lint job already warms. Nothing about
