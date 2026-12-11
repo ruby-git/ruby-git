@@ -153,19 +153,25 @@ RSpec.describe Git::Parsers::Fsck do
     end
 
     it 'preserves full SHA-256 IDs across all finding lists' do
-      oid = '0123456789abcdef' * 4
+      # A different ID on every line, and two on the tagged line, so a capture from the
+      # wrong position cannot pass
+      dangling, missing, unreachable, root, tagged, tag, warning, error =
+        %w[1 2 3 4 5 6 7 8].map { |digit| digit * 64 }
       stdout = <<~OUTPUT
-        dangling blob #{oid}
-        missing blob #{oid}
-        unreachable blob #{oid}
-        root #{oid}
-        tagged commit #{oid} (release) in #{oid}
+        dangling blob #{dangling}
+        missing blob #{missing}
+        unreachable blob #{unreachable}
+        root #{root}
+        tagged commit #{tagged} (release) in #{tag}
       OUTPUT
-      stderr = "warning in tree #{oid}: a warning\nerror in tree #{oid}: an error\n"
+      stderr = "warning in tree #{warning}: a warning\nerror in tree #{error}: an error\n"
 
       result = described_class.parse(stdout, exit_status: 2, stderr: stderr)
 
-      expect(result.to_h.values.map { |objects| objects.map(&:oid) }).to all(eq([oid]))
+      expect(result.to_h.transform_values { |objects| objects.map(&:oid) }).to eq(
+        dangling: [dangling], missing: [missing], unreachable: [unreachable], root: [root],
+        tagged: [tagged], warnings: [warning], errors: [error]
+      )
     end
 
     it 'returns empty result for empty output' do

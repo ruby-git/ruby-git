@@ -55,16 +55,21 @@ RSpec.describe Git::Parsers::Fsck, :integration do
     end
 
     context 'in a SHA-256 repository' do
+      # Git.init has no object_format: option, so the repository is created with a raw
+      # git init. --initial-branch pins the branch name, as the shared context does.
       let(:repo) do
-        Git::Commands::Init.new(Git::ExecutionContext::Global.new).call(repo_dir, object_format: 'sha256')
+        Git::ExecutionContext::Global.new.command_capturing(
+          'init', '--object-format=sha256', "--initial-branch=#{initial_branch}", repo_dir
+        )
         Git.open(repo_dir)
       end
 
       it 'returns the full object ID of a dangling blob' do
         write_file('orphan.txt', 'orphaned content')
+        # The gem has no hash-object command
         oid = execution_context.command_capturing('hash-object', '-w', File.join(repo_dir, 'orphan.txt')).stdout.strip
 
-        expect(repo.fsck.dangling).to contain_exactly(have_attributes(type: :blob, oid: oid))
+        expect(parse(git_fsck).dangling).to contain_exactly(have_attributes(type: :blob, oid: oid))
       end
     end
 
