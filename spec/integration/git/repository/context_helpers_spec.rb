@@ -17,6 +17,11 @@ require 'git/repository/context_helpers'
 # #set_index, and #set_working are pure path/context manipulations with no
 # git-command delegation of their own; the unit specs cover them, and the temp
 # variants above cover the derived repository they share.
+#
+# #with_working and #with_index are exercised here for one path only: a `..`
+# directly after a symlink, which the unit specs stub and only a real symlink
+# can confirm. #set_working and #set_index expand their path with the same
+# private helper.
 
 RSpec.describe Git::Repository::ContextHelpers, :integration do
   include_context 'in an empty repository'
@@ -145,6 +150,32 @@ RSpec.describe Git::Repository::ContextHelpers, :integration do
       environment_before = ENV.to_h
       expect { escaped.untracked_files }.to raise_error(Git::Error)
       expect(ENV.to_h).to eq(environment_before)
+    end
+  end
+
+  describe '#with_working' do
+    context 'when a .. in the path comes directly after a symlink',
+            skip: unless_symlinks('A .. directly after a symlink') do
+      include_context 'in a directory tree with a symlink'
+
+      before { FileUtils.mkdir_p(File.join(real_parent, 'other')) }
+
+      it 'binds the yielded repository to the directory beside the target of the link' do
+        expect { |block| described_instance.with_working(File.join(link, '..', 'other'), &block) }
+          .to yield_with_args(have_attributes(dir: Pathname.new(File.join(real_parent, 'other'))))
+      end
+    end
+  end
+
+  describe '#with_index' do
+    context 'when a .. in the path comes directly after a symlink',
+            skip: unless_symlinks('A .. directly after a symlink') do
+      include_context 'in a directory tree with a symlink'
+
+      it 'binds the yielded repository to the index beside the target of the link' do
+        expect { |block| described_instance.with_index(File.join(link, '..', 'index'), &block) }
+          .to yield_with_args(have_attributes(index: Pathname.new(File.join(real_parent, 'index'))))
+      end
     end
   end
 end

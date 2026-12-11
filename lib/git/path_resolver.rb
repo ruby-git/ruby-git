@@ -20,6 +20,10 @@ module Git
   # derived from the layout: an omitted repository is `<working_directory>/.git`
   # and an omitted index is `<repository>/index`.
   #
+  # A `..` is removed as text, except directly after a symlink on Linux and
+  # macOS, where it steps out of the link's real target as it does for git and
+  # the operating system (ADR-0012).
+  #
   # @api private
   #
   module PathResolver
@@ -34,6 +38,9 @@ module Git
 
     # The {Git::Error} message when the `:chdir` option of `Git.clone` cannot be expanded
     CHDIR_MESSAGE = 'Failed to resolve the chdir directory'
+
+    # The {Git::Error} message when the target of a gitdir pointer file cannot be resolved
+    GITDIR_POINTER_TARGET_MESSAGE = 'Failed to resolve the gitdir pointer target'
 
     module_function
 
@@ -61,8 +68,11 @@ module Git
     # @return [Hash{Symbol => (String, nil)}] a hash with `:working_directory`,
     #   `:repository`, and `:index` keys
     #
+    # @raise [ArgumentError] if a `..` in a path comes directly after a symlink
+    #   that cannot be followed
+    #
     # @raise [Git::Error] if the repository path is a gitdir pointer file that
-    #   cannot be read
+    #   cannot be read, or whose target cannot be resolved
     #
     def resolve_paths(working_directory: nil, repository: nil, index: nil, bare: false)
       working_dir = resolve_working_directory(working_directory, bare: bare)
@@ -98,7 +108,8 @@ module Git
     # @return [String] the absolute path to the root of the working tree
     #
     # @raise [ArgumentError] if `working_dir` does not exist, is not a
-    #   directory, or is not inside a git working tree
+    #   directory, or is not inside a git working tree, or if a `..` in it
+    #   comes directly after a symlink that cannot be followed
     #
     # @raise [Git::Error] if the git binary cannot be found or fails to launch, or
     #   if `working_dir` cannot be expanded to an absolute path
@@ -144,6 +155,9 @@ module Git
     #
     # @return [String, nil] the absolute path, or `nil` for bare repos
     #
+    # @raise [ArgumentError] if a `..` in the path comes directly after a
+    #   symlink that cannot be followed
+    #
     # @raise [Git::Error] if the path cannot be expanded, which happens when the
     #   process working directory has been removed
     #
@@ -168,8 +182,12 @@ module Git
     #
     # @return [String] the absolute path to the repository
     #
+    # @raise [ArgumentError] if a `..` in the path comes directly after a
+    #   symlink that cannot be followed
+    #
     # @raise [Git::Error] if the path cannot be expanded, which happens when the
-    #   process working directory has been removed
+    #   process working directory has been removed, or if a gitdir pointer file
+    #   cannot be read or its target cannot be resolved
     #
     # @api private
     #
@@ -194,10 +212,14 @@ module Git
     #
     # @return [String] the resolved absolute path
     #
-    # @raise [Git::Error] if `path` is a file that cannot be read
+    # @raise [Git::Error] if `path` is a file that cannot be read, or if the
+    #   pointer target has a `..` directly after a symlink that cannot be
+    #   followed
     #
     # Relative pointer targets are resolved from the directory containing the
-    # pointer file itself, matching git's pointer-file semantics.
+    # pointer file itself, matching git's pointer-file semantics. A `..` in the
+    # target is resolved as {.resolve_path} does, so a pointer file reached
+    # through a symlinked directory leads to the real git directory.
     #
     # @api private
     #
@@ -208,7 +230,7 @@ module Git
       return path unless gitdir_content.start_with?('gitdir: ')
 
       gitdir_path = gitdir_content.sub(/\Agitdir: /, '')
-      File.expand_path(gitdir_path, File.dirname(path))
+      Git::SystemCallGuard.call(GITDIR_POINTER_TARGET_MESSAGE) { resolve_path(gitdir_path, File.dirname(path)) }
     end
     private_class_method :resolve_gitdir_pointer
 
@@ -220,6 +242,9 @@ module Git
     #   default when `path` is `nil`
     #
     # @return [String] the absolute path to the index file
+    #
+    # @raise [ArgumentError] if a `..` in the path comes directly after a
+    #   symlink that cannot be followed
     #
     # @raise [Git::Error] if the path cannot be expanded, which happens when the
     #   process working directory has been removed
@@ -233,11 +258,19 @@ module Git
     end
     private_class_method :resolve_index
 
-    # Expand a path the way a shell prompt would before git runs
+    # Expand a path a repository is bound to into an absolute path
     #
     # Follows `File.expand_path`: `~` is the home directory, a relative path is
     # joined onto `base` (or onto the process working directory when `base` is
     # `nil`), `.` and `..` are normalized, and an absolute path is unchanged.
+    #
+    # One case differs, on Linux and macOS: a `..` directly after a symlink
+    # steps out of the link's real target, as it does for git and the operating
+    # system, where `File.expand_path` removes the link's name as text. The
+    # result is then physical up to that link, because every symlink before it
+    # is resolved too. A `..` after any other name is removed as text. On
+    # Windows the operating system applies `..` by text, so the result is that
+    # of `File.expand_path` (ADR-0012).
     #
     # @example Expand a relative path against the process working directory
     #   Git::PathResolver.expand_path('repo', 'Failed to resolve the working directory')
@@ -247,20 +280,32 @@ module Git
     #   Git::PathResolver.expand_path('repo', 'Failed to resolve the working directory', base: '/output')
     #   #=> '/output/repo'
     #
+    # @example Step out of a symlink's target, with /a/link pointing at /a/real/nested
+    #   Git::PathResolver.expand_path('/a/link/../repo', 'Failed to resolve the working directory')
+    #   #=> '/a/real/repo'
+    #
     # @param path [String, Pathname, nil] the path to expand, or `nil` for
     #   `base` itself
     #
-    # @param message [String] the message of the {Git::Error} raised when the
-    #   expansion fails
+    # @param message [String] the start of the message of the {Git::Error} or
+    #   `ArgumentError` raised when the expansion fails
     #
     # @param base [String, Pathname, nil] the directory a relative `path` is
     #   expanded against, or `nil` for the process working directory
     #
-    # @return [String] the absolute path
+    #   It must already be resolved by this method: a `..` in `base` is removed
+    #   as text, whatever comes before it.
+    #
+    # @return [String] the absolute path, with no `..` left in it
     #
     # @raise [ArgumentError] if `~` cannot be expanded because no home directory
     #   can be determined, or if the path begins with `~user` for a user that
     #   does not exist
+    #
+    # @raise [ArgumentError] if a `..` comes directly after a symlink that
+    #   cannot be followed: a dangling link, a looping link, a link to a file,
+    #   or a link whose target cannot be reached or searched. The operating
+    #   system's error is the `cause`.
     #
     # @raise [Git::Error] if the path cannot be expanded, which happens when the
     #   process working directory has been removed
@@ -268,7 +313,178 @@ module Git
     # @api private
     #
     def expand_path(path, message, base: nil)
-      Git::SystemCallGuard.call(message) { File.expand_path(path || '.', base) }
+      path ||= '.'
+      dir, names = Git::SystemCallGuard.call(message) { expand_head(path, base) }
+      step_through(dir, names)
+    rescue SystemCallError => e
+      raise ArgumentError, "#{message} (#{File.path(path).inspect}): #{e.message}"
     end
+
+    # Expand a path as {.expand_path} does, leaving every `SystemCallError` to the caller
+    #
+    # For a caller that already runs inside {Git::SystemCallGuard}, or that
+    # wraps this call in a guard of its own, so one guard converts both a
+    # removed process working directory and a link that cannot be followed.
+    #
+    # @example Resolve a path inside a guard
+    #   Git::SystemCallGuard.call('Failed to write the archive') do
+    #     Git::PathResolver.resolve_path('/a/link/../out.zip') #=> '/a/real/out.zip'
+    #   end
+    #
+    # @param path [String, Pathname] the path to expand
+    #
+    # @param base [String, Pathname, nil] the directory a relative `path` is
+    #   expanded against, or `nil` for the process working directory; it must
+    #   already be resolved, as for {.expand_path}
+    #
+    # @return [String] the absolute path, with no `..` left in it
+    #
+    # @raise [ArgumentError] if `~` cannot be expanded because no home directory
+    #   can be determined, or if the path begins with `~user` for a user that
+    #   does not exist
+    #
+    # @raise [SystemCallError] if the process working directory has been
+    #   removed, or if a `..` comes directly after a symlink that cannot be
+    #   followed
+    #
+    # @api private
+    #
+    def resolve_path(path, base = nil)
+      step_through(*expand_head(path, base))
+    end
+
+    # Expand a path up to its first `..`
+    #
+    # This is the only step that reads the process working directory. On
+    # Windows, and for a path with no `..`, the whole path is expanded and no
+    # names are left to step through.
+    #
+    # @param path [String, Pathname] the path to expand
+    #
+    # @param base [String, Pathname, nil] the directory a relative `path` is
+    #   expanded against, or `nil` for the process working directory
+    #
+    # @return [Array(String, Array<String>)] the absolute directory before the
+    #   first `..`, and the names from that `..` on
+    #
+    # @raise [ArgumentError] if `~` cannot be expanded
+    #
+    # @raise [SystemCallError] if the process working directory has been removed
+    #
+    # @api private
+    #
+    def expand_head(path, base)
+      head, names = Gem.win_platform? ? [path, []] : split_at_first_parent_reference(File.path(path))
+      [File.expand_path(head, base), names]
+    end
+    private_class_method :expand_head
+
+    # Split a path into the part before its first `..` and the names from there on
+    #
+    # The path is split on its bytes, because `String#split` raises on a
+    # filename that is not valid in its encoding.
+    #
+    # @param path [String] the path to split
+    #
+    # @return [Array(String, Array<String>)] the path before the first `..` and
+    #   the names from that `..` on, or the whole path and no names when it has
+    #   no `..`
+    #
+    # @api private
+    #
+    def split_at_first_parent_reference(path)
+      names = path.b.split('/', -1).map { |name| name.force_encoding(path.encoding) }
+      index = names.index('..')
+      return [path, []] if index.nil?
+
+      head = names.first(index).join('/')
+      [head.empty? && path.start_with?('/') ? '/' : head, names.drop(index)]
+    end
+    private_class_method :split_at_first_parent_reference
+
+    # Apply each remaining name of a path to a directory, in order
+    #
+    # @param dir [String] the absolute directory to start from
+    #
+    # @param names [Array<String>] the path components still to apply
+    #
+    # @return [String] the absolute path
+    #
+    # @raise [SystemCallError] if a `..` comes directly after a symlink that
+    #   cannot be followed
+    #
+    # @api private
+    #
+    def step_through(dir, names)
+      names.reduce(dir) { |current, name| step_into(current, name) }
+    end
+    private_class_method :step_through
+
+    # Apply one path component to a directory
+    #
+    # @param dir [String] the absolute directory the component is applied to
+    #
+    # @param name [String] the component: a name, `..`, `.`, or the empty
+    #   string a doubled or trailing separator leaves
+    #
+    # @return [String] the absolute path
+    #
+    # @raise [SystemCallError] if `name` is `..` and `dir` is a symlink that
+    #   cannot be followed
+    #
+    # @api private
+    #
+    def step_into(dir, name)
+      case name
+      when '..' then File.dirname(directory_to_leave(dir))
+      when '', '.' then dir
+      else File.join(dir, name)
+      end
+    end
+    private_class_method :step_into
+
+    # Find the directory a `..` steps out of
+    #
+    # Only a symlink is resolved. Any other name, missing or not, is left as
+    # it is, so the `..` removes it as text.
+    #
+    # @param dir [String] the absolute path the `..` comes after
+    #
+    # @return [String] the real target when `dir` is a symlink, otherwise `dir`
+    #
+    # @raise [SystemCallError] if `dir` is a symlink that cannot be followed
+    #
+    # @api private
+    #
+    def directory_to_leave(dir)
+      File.symlink?(dir) ? real_directory(dir) : dir
+    end
+    private_class_method :directory_to_leave
+
+    # Resolve a symlink to the directory it points at
+    #
+    # `File.realpath` raises for a dangling, looping, or unreachable link, but
+    # returns normally for a link to a file, which a `..` cannot step out of,
+    # and for a link to a directory the process may not search. The operating
+    # system needs search permission on that directory to apply a `..` to it,
+    # so `.` is looked up in it, which fails as the `..` would.
+    #
+    # @param link [String] the absolute path of a symlink, with no `..` in it
+    #
+    # @return [String] the real path of the directory the link points at
+    #
+    # @raise [SystemCallError] if the link cannot be followed, does not point at
+    #   a directory, or points at a directory that cannot be searched
+    #
+    # @api private
+    #
+    def real_directory(link)
+      File.realpath(link).tap do |real|
+        raise Errno::ENOTDIR, link unless File.directory?(real)
+
+        File.stat(File.join(real, '.'))
+      end
+    end
+    private_class_method :real_directory
   end
 end

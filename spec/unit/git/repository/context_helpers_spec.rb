@@ -309,7 +309,7 @@ RSpec.describe Git::Repository::ContextHelpers do
         # when the process working directory has been removed. Other callers
         # (Dir.mktmpdir, the temp-dir cleanup) must still expand normally.
         allow(File).to receive(:expand_path).and_call_original
-        allow(File).to receive(:expand_path).with('relative/index').and_raise(Errno::ENOENT, 'getcwd')
+        allow(File).to receive(:expand_path).with('relative/index', nil).and_raise(Errno::ENOENT, 'getcwd')
       end
 
       it 'raises Git::Error with the system error as cause' do
@@ -468,7 +468,7 @@ RSpec.describe Git::Repository::ContextHelpers do
         before do
           # File.expand_path consults Dir.pwd for a relative path, so it fails
           # when the process working directory has been removed.
-          allow(File).to receive(:expand_path).with('relative/dir').and_raise(Errno::ENOENT, 'getcwd')
+          allow(File).to receive(:expand_path).with('relative/dir', nil).and_raise(Errno::ENOENT, 'getcwd')
         end
 
         it 'raises Git::Error with the system error as cause' do
@@ -476,6 +476,19 @@ RSpec.describe Git::Repository::ContextHelpers do
             .to raise_error(Git::Error, /Failed to expand the path/) do |error|
               expect(error.cause).to be_a(Errno::ENOENT)
             end
+        end
+      end
+
+      context 'when the path cannot be expanded because a symlink before a .. cannot be followed' do
+        before do
+          allow(Git::PathResolver).to receive(:expand_path)
+            .with('/other/link/../dir', 'Failed to expand the path')
+            .and_raise(ArgumentError, 'Failed to expand the path ("/other/link/../dir"): No such file or directory')
+        end
+
+        it 'raises the ArgumentError from the path resolver' do
+          expect { described_instance.set_working('/other/link/../dir', must_exist: false) }
+            .to raise_error(ArgumentError, %r{Failed to expand the path \("/other/link/\.\./dir"\)})
         end
       end
 

@@ -166,6 +166,40 @@ RSpec.describe Git::PathResolver do
       end
     end
 
+    context 'when a relative gitdir pointer target has a .. directly after a symlink' do
+      let(:pointer_base) { File.expand_path('/work/linksub') }
+      let(:real_base) { File.expand_path('/work/super/sub') }
+      let(:pointer_file) { File.join(pointer_base, '.git') }
+      let(:args) { { working_directory: pointer_base, repository: pointer_file } }
+
+      before do
+        allow(File).to receive(:file?).with(pointer_file).and_return(true)
+        allow(File).to receive(:read).with(pointer_file).and_return("gitdir: ../.git/modules/sub\n")
+        allow(Gem).to receive(:win_platform?).and_return(false)
+        allow(File).to receive(:symlink?).with(pointer_base).and_return(true)
+        allow(File).to receive(:directory?).with(real_base).and_return(true)
+        allow(File).to receive(:stat).with(File.join(real_base, '.')).and_return(instance_double(File::Stat))
+      end
+
+      context 'when the symlink points at a directory' do
+        before { allow(File).to receive(:realpath).with(pointer_base).and_return(real_base) }
+
+        it 'resolves the target from the real directory of the pointer file' do
+          expect(paths[:repository]).to eq(File.expand_path('/work/super/.git/modules/sub'))
+        end
+      end
+
+      context 'when the symlink cannot be followed' do
+        before { allow(File).to receive(:realpath).with(pointer_base).and_raise(Errno::ENOENT, pointer_base) }
+
+        it 'raises Git::Error with the system error as cause' do
+          expect { paths }.to raise_error(Git::Error, /Failed to resolve the gitdir pointer target/) do |error|
+            expect(error.cause).to be_a(Errno::ENOENT)
+          end
+        end
+      end
+    end
+
     context 'when the gitdir pointer file cannot be read' do
       let(:pointer_file) { File.expand_path('/repo/.git') }
       let(:args) { { working_directory: '/repo', repository: pointer_file } }
@@ -435,6 +469,238 @@ RSpec.describe Git::PathResolver do
         expect { expanded }.to raise_error(Git::Error, /Failed to resolve the directory/) do |error|
           expect(error.cause).to be_a(Errno::ENOENT)
         end
+      end
+    end
+
+    context 'with a .. in the path, where the operating system follows a symlink before a ..' do
+      let(:link) { File.expand_path('/a/link') }
+      let(:link_target) { File.expand_path('/a/real/nested') }
+
+      before do
+        allow(Gem).to receive(:win_platform?).and_return(false)
+        allow(File).to receive(:symlink?).and_return(false)
+        allow(File).to receive(:symlink?).with(link).and_return(true)
+        allow(File).to receive(:realpath).with(link).and_return(link_target)
+        allow(File).to receive(:directory?).and_call_original
+        allow(File).to receive(:directory?).with(link_target).and_return(true)
+        allow(File).to receive(:stat).with(File.join(link_target, '.')).and_return(instance_double(File::Stat))
+      end
+
+      context 'when the .. comes after a name that is not a symlink' do
+        let(:path) { '/a/plain/sub/../../repo' }
+
+        it 'removes the name as text' do
+          expect(expanded).to eq(File.expand_path('/a/repo'))
+        end
+      end
+
+      context 'when the .. comes directly after a symlink to a directory' do
+        let(:path) { '/a/link/../repo' }
+
+        it 'steps out of the real target of the link' do
+          expect(expanded).to eq(File.expand_path('/a/real/repo'))
+        end
+      end
+
+      context 'when only a . and a doubled separator come between the symlink and the ..' do
+        let(:path) { '/a/link/.//../repo/' }
+
+        it 'steps out of the real target of the link' do
+          expect(expanded).to eq(File.expand_path('/a/real/repo'))
+        end
+      end
+
+      context 'when another name comes between the symlink and the ..' do
+        let(:path) { '/a/link/sub/..' }
+
+        it 'leaves the symlink in the result' do
+          expect(expanded).to eq(link)
+        end
+      end
+
+      context 'when the path is a Pathname' do
+        let(:path) { Pathname.new('/a/link/../repo') }
+
+        it 'steps out of the real target of the link' do
+          expect(expanded).to eq(File.expand_path('/a/real/repo'))
+        end
+      end
+
+      context 'when the path starts with .. and the base is a symlink' do
+        let(:path) { '../repo' }
+        let(:base) { link }
+
+        it 'steps out of the real target of the base' do
+          expect(expanded).to eq(File.expand_path('/a/real/repo'))
+        end
+      end
+
+      context 'when the base has a .. directly after a symlink' do
+        let(:path) { 'repo' }
+        let(:base) { '/a/link/..' }
+
+        it 'removes the .. in the base as text, because the base must already be resolved' do
+          expect(expanded).to eq(File.expand_path('/a/repo'))
+        end
+      end
+
+      context 'when the path is .. and there is no base' do
+        let(:path) { '..' }
+
+        it 'returns the parent of the process working directory' do
+          expect(expanded).to eq(File.dirname(Dir.pwd))
+        end
+      end
+
+      context 'when the path is the .. of the root directory' do
+        let(:path) { '/..' }
+
+        it 'returns the root directory' do
+          expect(expanded).to eq(File.expand_path('/'))
+        end
+      end
+
+      context 'when the path is ~-prefixed' do
+        include_context 'with a temporary home directory'
+
+        let(:path) { '~/x/../y' }
+
+        it 'expands ~ to the home directory and removes the name as text' do
+          expect(expanded).to eq(File.join(home_dir, 'y'))
+        end
+      end
+
+      context 'when a name before the .. is not valid UTF-8' do
+        let(:path) { "/a/caf\xE9/../repo" }
+
+        it 'removes the name as text' do
+          expect(expanded).to eq(File.expand_path('/a/repo'))
+        end
+      end
+
+      context 'when the symlink before the .. is dangling' do
+        let(:path) { '/a/link/../repo' }
+        let(:error_pattern) { %r{\AFailed to resolve the directory \("/a/link/\.\./repo"\): .*link} }
+
+        before { allow(File).to receive(:realpath).with(link).and_raise(Errno::ENOENT, link) }
+
+        it 'raises ArgumentError with the given message, the path, and the system error as cause' do
+          expect { expanded }.to raise_error(ArgumentError, error_pattern) do |error|
+            expect(error.cause).to be_a(Errno::ENOENT)
+          end
+        end
+      end
+
+      context 'when the target of the symlink before the .. cannot be reached' do
+        let(:path) { '/a/link/../repo' }
+
+        before { allow(File).to receive(:realpath).with(link).and_raise(Errno::EACCES, link) }
+
+        it 'raises ArgumentError with the system error as cause' do
+          expect { expanded }.to raise_error(ArgumentError, /Failed to resolve the directory/) do |error|
+            expect(error.cause).to be_a(Errno::EACCES)
+          end
+        end
+      end
+
+      context 'when the target of the symlink before the .. cannot be searched' do
+        let(:path) { '/a/link/../repo' }
+
+        before do
+          allow(File).to receive(:stat).with(File.join(link_target, '.')).and_raise(Errno::EACCES, link_target)
+        end
+
+        it 'raises ArgumentError with the system error as cause' do
+          expect { expanded }.to raise_error(ArgumentError, /Failed to resolve the directory/) do |error|
+            expect(error.cause).to be_a(Errno::EACCES)
+          end
+        end
+      end
+
+      context 'when the symlink before the .. points at a file' do
+        let(:path) { '/a/link/../repo' }
+
+        before { allow(File).to receive(:directory?).with(link_target).and_return(false) }
+
+        it 'raises ArgumentError with the system error as cause' do
+          expect { expanded }.to raise_error(ArgumentError, /Failed to resolve the directory/) do |error|
+            expect(error.cause).to be_a(Errno::ENOTDIR)
+          end
+        end
+      end
+
+      context 'when the process working directory has been removed' do
+        let(:path) { '../repo' }
+
+        before do
+          allow(File).to receive(:expand_path).and_call_original
+          allow(File).to receive(:expand_path).with('', nil).and_raise(Errno::ENOENT, 'getcwd')
+        end
+
+        it 'raises Git::Error with the given message and the system error as cause' do
+          expect { expanded }.to raise_error(Git::Error, /Failed to resolve the directory/) do |error|
+            expect(error.cause).to be_a(Errno::ENOENT)
+          end
+        end
+      end
+    end
+
+    context 'with a .. directly after a symlink on Windows, where the operating system applies .. as text' do
+      let(:path) { '/a/link/../repo' }
+
+      before do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(File).to receive(:symlink?).and_return(true)
+      end
+
+      it 'removes the name of the symlink as text' do
+        expect(expanded).to eq(File.expand_path('/a/repo'))
+      end
+    end
+  end
+
+  describe '.resolve_path' do
+    subject(:resolved) { described_class.resolve_path(path, base) }
+
+    let(:base) { nil }
+    let(:link) { File.expand_path('/a/link') }
+    let(:link_target) { File.expand_path('/a/real/nested') }
+
+    before do
+      allow(Gem).to receive(:win_platform?).and_return(false)
+      allow(File).to receive(:symlink?).and_return(false)
+      allow(File).to receive(:symlink?).with(link).and_return(true)
+      allow(File).to receive(:directory?).and_call_original
+      allow(File).to receive(:directory?).with(link_target).and_return(true)
+      allow(File).to receive(:stat).with(File.join(link_target, '.')).and_return(instance_double(File::Stat))
+    end
+
+    context 'with a .. directly after a symlink to a directory' do
+      let(:path) { '/a/link/../out.zip' }
+
+      before { allow(File).to receive(:realpath).with(link).and_return(link_target) }
+
+      it 'steps out of the real target of the link' do
+        expect(resolved).to eq(File.expand_path('/a/real/out.zip'))
+      end
+    end
+
+    context 'with a relative path and a base' do
+      let(:path) { 'sub/../out.zip' }
+      let(:base) { '/output' }
+
+      it 'expands the path against the base' do
+        expect(resolved).to eq(File.expand_path('/output/out.zip'))
+      end
+    end
+
+    context 'with a .. directly after a symlink that cannot be followed' do
+      let(:path) { '/a/link/../out.zip' }
+
+      before { allow(File).to receive(:realpath).with(link).and_raise(Errno::ELOOP, link) }
+
+      it 'raises the system error unchanged' do
+        expect { resolved }.to raise_error(Errno::ELOOP, /link/)
       end
     end
   end

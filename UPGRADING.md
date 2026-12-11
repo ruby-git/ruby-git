@@ -302,8 +302,36 @@ the path to keep it. Expanding before git runs is also visible in three other wa
   through a symlinked directory resolves to where the link appears rather than where it
   points.
 
-The rule these methods now share is recorded in
-[ADR-0010](docs/adr/0010-a-repository-locating-path-means-what-it-would-mean-at-a-shell-prompt.md).
+In releases after v6.1.0, the symlink half of that last point is reversed on Linux and
+macOS: a `..` directly after a symlink follows the link, as it does for git and the
+operating system. `Git.init('a/../b')` still creates only `b`. The same rule applies to
+`set_working`, `with_working`, `set_index`, `with_index`, a relative `gitdir:` pointer
+target, and the directory `archive` stages its output in. A caller sees it in four
+ways:
+
+- With `a/link` pointing at `a/real/nested`, `Git.open('a/link/../repo')` opens
+  `a/real/repo`, the repository `git -C a/link/../repo` opens, where it opened `a/repo`.
+  `Git.init` and `Git.clone` create the repository there too.
+- A path that worked only because `link/..` was removed as text now raises. With
+  `current` linked to `releases/20261101`, `Git.open('current/../shared/repo')` opened
+  `shared/repo` and now raises `ArgumentError`, because `releases/shared/repo` does not
+  exist. `git -C` and Ruby's `File` methods already failed on that string.
+- A `..` directly after a symlink that cannot be followed raises `ArgumentError` before
+  git runs, where the call succeeded: a dangling link, a looping link, a link to a file,
+  or a link whose target cannot be reached or searched. The operating system's error is
+  the `cause`.
+- The returned path is physical up to that symlink, so `repo.dir` can differ from the
+  caller's string in the part before the link. On macOS, `/tmp/x/link/../repo` comes back
+  under `/private/tmp`.
+
+None of this applies on Windows, where the operating system applies `..` as text. A `..`
+after anything other than a symlink is still removed as text everywhere. To keep the old
+meaning, expand the path first: `Git.open(File.expand_path(path))`.
+
+The rule these methods share is recorded in
+[ADR-0010](docs/adr/0010-a-repository-locating-path-means-what-it-would-mean-at-a-shell-prompt.md)
+and, for a `..` after a symlink, in
+[ADR-0012](docs/adr/0012-a-dot-dot-directly-after-a-symlink-follows-the-link.md).
 
 ```ruby
 # v5.x: git creates ./~/scratch; the returned repository points at $HOME/scratch
