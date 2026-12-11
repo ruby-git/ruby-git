@@ -95,7 +95,156 @@ RSpec.describe Git, :integration do
       end
     end
 
+    context 'when a .. in the path comes after a name that does not exist' do
+      it 'removes the name as text and opens the repository' do
+        expect(Git.open(File.join(repo_dir, 'nosuch', '..')).dir).to eq(Pathname.new(repo_dir).realpath)
+      end
+    end
+
+    context 'when a .. in the path comes directly after a symlink',
+            skip: unless_symlinks('A .. directly after a symlink') do
+      include_context 'in a directory tree with a symlink'
+
+      let(:path) { File.join(link, '..', 'repo') }
+
+      before { init_test_repo(File.join(link_parent, 'repo')) }
+
+      context 'when the symlink points at a directory' do
+        # No repository is bound yet, so git itself is asked through a global context. The
+        # path goes to git as -C, not as chdir:, because JRuby removes link/.. from the
+        # directory a child process starts in.
+        let(:git_toplevel) do
+          Git::ExecutionContext::Global.new.command_capturing('-C', path, 'rev-parse', '--show-toplevel').stdout
+        end
+
+        before { init_test_repo(File.join(real_parent, 'repo')) }
+
+        it 'opens the repository beside the target of the link, as git does for the same path' do
+          expect(Git.open(path).dir.to_s).to eq(File.join(real_parent, 'repo')).and eq(git_toplevel)
+        end
+
+        it 'binds a :repository given through the same symlink to the directory beside the target' do
+          expect(Git.open(path, repository: File.join(path, '.git'))).to have_attributes(
+            dir: Pathname.new(File.join(real_parent, 'repo')),
+            repo: Pathname.new(File.join(real_parent, 'repo', '.git'))
+          )
+        end
+      end
+
+      context 'when the symlink is dangling' do
+        let(:path) { File.join(link_parent, 'broken', '..', 'repo') }
+
+        before { File.symlink(File.join(tree_root, 'gone'), File.join(link_parent, 'broken')) }
+
+        it 'raises ArgumentError with the system error as cause' do
+          expect { Git.open(path) }
+            .to raise_error(ArgumentError, /Failed to resolve the working directory.*broken/) do |error|
+              expect(error.cause).to be_a(Errno::ENOENT)
+            end
+        end
+      end
+
+      context 'when the symlink points at itself' do
+        let(:path) { File.join(link_parent, 'broken', '..', 'repo') }
+
+        before { File.symlink(File.join(link_parent, 'broken'), File.join(link_parent, 'broken')) }
+
+        # The cause is Errno::ELOOP on MRI and TruffleRuby, and Errno::ENOENT on JRuby
+        it 'raises ArgumentError with the system error as cause' do
+          expect { Git.open(path) }
+            .to raise_error(ArgumentError, /Failed to resolve the working directory.*broken/) do |error|
+              expect(error.cause).to be_a(SystemCallError)
+            end
+        end
+      end
+
+      context 'when the symlink points at a file' do
+        let(:path) { File.join(link_parent, 'broken', '..', 'repo') }
+
+        before do
+          File.write(File.join(tree_root, 'plain.txt'), "plain\n")
+          File.symlink(File.join(tree_root, 'plain.txt'), File.join(link_parent, 'broken'))
+        end
+
+        it 'raises ArgumentError with the system error as cause' do
+          expect { Git.open(path) }
+            .to raise_error(ArgumentError, /Failed to resolve the working directory.*broken/) do |error|
+              expect(error.cause).to be_a(Errno::ENOTDIR)
+            end
+        end
+      end
+    end
+
+    context 'when a .. in the path comes directly after a junction on Windows',
+            skip: unless_windows('A junction') do
+      let(:tree_root) { File.realpath(Dir.mktmpdir('junction-tree')) }
+      let(:junction) { File.join(tree_root, 'a', 'link') }
+      let(:path) { File.join(junction, '..', 'repo') }
+      # No repository is bound yet, so git itself is asked through a global context
+      let(:git_toplevel) do
+        Git::ExecutionContext::Global.new.command_capturing('rev-parse', '--show-toplevel', chdir: path).stdout
+      end
+
+      before do
+        FileUtils.mkdir_p(File.join(tree_root, 'a', 'real', 'nested'))
+        init_test_repo(File.join(tree_root, 'a', 'repo'))
+        init_test_repo(File.join(tree_root, 'a', 'real', 'repo'))
+        # Ruby has no call that makes a junction, so cmd's built-in mklink does it. A
+        # junction is used because, unlike a symlink, it needs no privilege.
+        system('cmd', '/c', 'mklink', '/J', junction.tr('/', '\\'),
+               File.join(tree_root, 'a', 'real', 'nested').tr('/', '\\'), out: File::NULL, exception: true)
+      end
+
+      after do
+        Dir.rmdir(junction)
+        FileUtils.rm_rf(tree_root)
+      end
+
+      it 'opens the repository beside the junction, as git does for the same path' do
+        expect(Git.open(path).dir.to_s).to eq(File.join(tree_root, 'a', 'repo')).and eq(git_toplevel)
+      end
+    end
+
     context 'when opening a submodule checkout' do
+      context 'when the checkout is reached through a symlink and its pointer is relative',
+              skip: unless_symlinks('A gitdir pointer reached through a symlink') do
+        let(:pointer_root) { File.realpath(Dir.mktmpdir('pointer')) }
+        let(:checkout) { File.join(pointer_root, 'super', 'sub') }
+        let(:git_dir) { File.join(pointer_root, 'super', '.git', 'modules', 'sub') }
+        let(:linked_checkout) { File.join(pointer_root, 'linksub') }
+        let(:pointer) { "gitdir: ../.git/modules/sub\n" }
+
+        before do
+          FileUtils.mkdir_p(File.dirname(git_dir))
+          Git.init(checkout, repository: git_dir, initial_branch: 'main')
+          # `git init --separate-git-dir` writes an absolute pointer. A submodule's
+          # pointer is relative, and writing it here avoids building a superproject.
+          File.write(File.join(checkout, '.git'), pointer)
+          File.symlink(checkout, linked_checkout)
+        end
+
+        after { FileUtils.rm_rf(pointer_root) }
+
+        it 'follows the pointer from the real directory of the checkout' do
+          repository = Git.open(linked_checkout, repository: File.join(linked_checkout, '.git'))
+
+          expect(repository.repo).to eq(Pathname.new(git_dir))
+        end
+
+        context 'when the pointer target has a .. directly after a dangling symlink' do
+          let(:pointer) { "gitdir: broken/../../.git/modules/sub\n" }
+
+          before { File.symlink(File.join(pointer_root, 'gone'), File.join(checkout, 'broken')) }
+
+          it 'raises Git::Error with the system error as cause' do
+            expect { Git.open(checkout, repository: File.join(checkout, '.git')) }
+              .to raise_error(Git::Error, /Failed to resolve the gitdir pointer target.*broken/) do |error|
+                expect(error.cause).to be_a(Errno::ENOENT)
+              end
+          end
+        end
+      end
+
       context 'with a submodule added at the repository root' do
         let(:submodule_parent_dir) { Dir.mktmpdir('submodule_parent') }
         let(:submodule_dir) { File.join(submodule_parent_dir, 'submodule') }
@@ -186,6 +335,41 @@ RSpec.describe Git, :integration do
       expect(repository.repo_size).to be > 0
     end
 
+    context 'when a .. in the path comes directly after a symlink',
+            skip: unless_symlinks('A .. directly after a symlink') do
+      include_context 'in a directory tree with a symlink'
+
+      before { Git.init(File.join(real_parent, 'bare.git'), bare: true, initial_branch: 'main') }
+
+      it 'binds to the repository beside the target of the link' do
+        expect(Git.bare(File.join(link, '..', 'bare.git')).repo)
+          .to eq(Pathname.new(File.join(real_parent, 'bare.git')))
+      end
+    end
+
+    context 'when the path is a relative gitdir pointer file reached through a symlink',
+            skip: unless_symlinks('A gitdir pointer reached through a symlink') do
+      let(:pointer_root) { File.realpath(Dir.mktmpdir('pointer')) }
+      let(:checkout) { File.join(pointer_root, 'super', 'sub') }
+      let(:git_dir) { File.join(pointer_root, 'super', '.git', 'modules', 'sub') }
+      let(:linked_checkout) { File.join(pointer_root, 'linksub') }
+
+      before do
+        FileUtils.mkdir_p(File.dirname(git_dir))
+        Git.init(checkout, repository: git_dir, initial_branch: 'main')
+        # `git init --separate-git-dir` writes an absolute pointer. A submodule's
+        # pointer is relative, and writing it here avoids building a superproject.
+        File.write(File.join(checkout, '.git'), "gitdir: ../.git/modules/sub\n")
+        File.symlink(checkout, linked_checkout)
+      end
+
+      after { FileUtils.rm_rf(pointer_root) }
+
+      it 'follows the pointer from the real directory of the pointer file' do
+        expect(Git.bare(File.join(linked_checkout, '.git')).repo).to eq(Pathname.new(git_dir))
+      end
+    end
+
     context 'with :index option' do
       subject(:repository) { Git.bare(bare_dir, index: scratch_index) }
 
@@ -252,6 +436,57 @@ RSpec.describe Git, :integration do
 
     it 'sets #index to the index file inside .git' do
       expect(repository.index).to eq(repository.repo.join('index'))
+    end
+
+    context 'when a .. in the directory comes directly after a symlink',
+            skip: unless_symlinks('A .. directly after a symlink') do
+      include_context 'in a directory tree with a symlink'
+
+      it 'clones beside the target of the link, where git clones for the same path' do
+        repository = Git.clone(source_dir, File.join(link, '..', 'cloned'))
+
+        expect(repository.dir).to eq(Pathname.new(File.join(real_parent, 'cloned')))
+        expect(Dir.children(link_parent)).to contain_exactly('link', 'real')
+      end
+
+      it 'clones a bare repository beside the target of the link' do
+        repository = Git.clone(source_dir, File.join(link, '..', 'cloned.git'), bare: true)
+
+        expect(repository.repo).to eq(Pathname.new(File.join(real_parent, 'cloned.git')))
+        expect(Dir.children(link_parent)).to contain_exactly('link', 'real')
+      end
+
+      it 'clones beside the target of a symlinked :chdir when the directory starts with ..' do
+        repository = Git.clone(source_dir, File.join('..', 'cloned'), chdir: link)
+
+        expect(repository.dir).to eq(Pathname.new(File.join(real_parent, 'cloned')))
+        expect(Dir.children(link_parent)).to contain_exactly('link', 'real')
+      end
+
+      context 'when the symlink is dangling' do
+        before { File.symlink(File.join(tree_root, 'gone'), File.join(link_parent, 'broken')) }
+
+        it 'raises ArgumentError with the system error as cause' do
+          expect { Git.clone(source_dir, File.join(link_parent, 'broken', '..', 'cloned')) }
+            .to raise_error(ArgumentError, /Failed to resolve the working directory.*broken/) do |error|
+              expect(error.cause).to be_a(Errno::ENOENT)
+            end
+        end
+
+        it 'creates nothing, because it raises before git runs' do
+          expect { Git.clone(source_dir, File.join(link_parent, 'broken', '..', 'cloned')) }
+            .to raise_error(ArgumentError, /Failed to resolve the working directory.*broken/)
+          expect(Dir.children(link_parent)).to contain_exactly('broken', 'link', 'real')
+        end
+      end
+    end
+
+    context 'when a .. in the directory comes after a name that does not exist' do
+      it 'creates only the directory the path names' do
+        Git.clone(source_dir, File.join(parent_dir, 'nosuch', '..', 'cloned'))
+
+        expect(Dir.children(parent_dir)).to contain_exactly('cloned')
+      end
     end
 
     context 'when cloning as bare' do
@@ -370,6 +605,51 @@ RSpec.describe Git, :integration do
 
     it 'sets #index to the index path inside .git' do
       expect(repository.index).to eq(repository.repo.join('index'))
+    end
+
+    context 'when a .. in the directory comes directly after a symlink',
+            skip: unless_symlinks('A .. directly after a symlink') do
+      include_context 'in a directory tree with a symlink'
+
+      it 'creates the repository beside the target of the link, where git creates it for the same path' do
+        repository = Git.init(File.join(link, '..', 'new'), initial_branch: 'main')
+
+        expect(repository.dir).to eq(Pathname.new(File.join(real_parent, 'new')))
+        expect(repository.repo.directory?).to be(true)
+        expect(Dir.children(link_parent)).to contain_exactly('link', 'real')
+      end
+
+      it 'creates a bare repository beside the target of the link' do
+        repository = Git.init(File.join(link, '..', 'new.git'), bare: true, initial_branch: 'main')
+
+        expect(repository.repo).to eq(Pathname.new(File.join(real_parent, 'new.git')))
+        expect(Dir.children(link_parent)).to contain_exactly('link', 'real')
+      end
+
+      context 'when the symlink is dangling' do
+        before { File.symlink(File.join(tree_root, 'gone'), File.join(link_parent, 'broken')) }
+
+        it 'raises ArgumentError with the system error as cause' do
+          expect { Git.init(File.join(link_parent, 'broken', '..', 'new'), initial_branch: 'main') }
+            .to raise_error(ArgumentError, /Failed to resolve the working directory.*broken/) do |error|
+              expect(error.cause).to be_a(Errno::ENOENT)
+            end
+        end
+
+        it 'creates nothing, because it raises before git runs' do
+          expect { Git.init(File.join(link_parent, 'broken', '..', 'new'), initial_branch: 'main') }
+            .to raise_error(ArgumentError, /Failed to resolve the working directory.*broken/)
+          expect(Dir.children(link_parent)).to contain_exactly('broken', 'link', 'real')
+        end
+      end
+    end
+
+    context 'when a .. in the directory comes after a name that does not exist' do
+      it 'creates only the directory the path names' do
+        Git.init(File.join(init_dir, 'a', '..', 'b'), initial_branch: 'main')
+
+        expect(Dir.children(init_dir)).to contain_exactly('b')
+      end
     end
 
     context 'with :bare option' do

@@ -218,6 +218,9 @@ module Git
     #   `directory`, `:repository`, `:index`, or `:chdir` begins with `~user`
     #   for a user that does not exist
     #
+    # @raise [ArgumentError] if a `..` in one of those paths comes directly after a symlink that
+    #   cannot be followed (ADR-0012)
+    #
     # @raise [Git::FailedError] if git exits with a non-zero exit status
     #
     # @raise [Git::Error] if a filesystem call made while resolving the paths
@@ -306,6 +309,9 @@ module Git
     # @raise [ArgumentError] if `directory`, `:repository`, or `:index` begins
     #   with `~user` for a user that does not exist
     #
+    # @raise [ArgumentError] if a `..` in one of those paths comes directly after a symlink that
+    #   cannot be followed (ADR-0012)
+    #
     # @raise [Git::FailedError] if git exits with a non-zero exit status
     #
     # @raise [Git::Error] if a filesystem call made while resolving the paths
@@ -374,6 +380,9 @@ module Git
     #   a git working tree, or if it begins with `~user` for a user that does not
     #   exist
     #
+    # @raise [ArgumentError] if a `..` in `working_dir`, `:repository`, or `:index` comes directly after a symlink that
+    #   cannot be followed (ADR-0012)
+    #
     # @raise [Git::Error] if the `.git` path is a gitdir pointer file that cannot
     #   be read, if the git binary cannot be found or fails to launch, or if a
     #   filesystem call made while resolving the paths fails
@@ -432,6 +441,9 @@ module Git
     # @return [Git::Repository] a repository bound to the bare repository directory
     #
     # @raise [ArgumentError] if `options` contains an unknown key
+    #
+    # @raise [ArgumentError] if a `..` in `git_dir` or `:index` comes directly after a symlink that
+    #   cannot be followed (ADR-0012)
     #
     # @raise [Git::Error] if `git_dir` is a gitdir pointer file that cannot be read
     #
@@ -543,7 +555,8 @@ module Git
     # @return [String] the absolute path
     #
     # @raise [ArgumentError] if the path begins with `~user` for a user that
-    #   does not exist
+    #   does not exist, or if a `..` in it comes directly after a symlink that
+    #   cannot be followed
     #
     # @raise [Git::Error] if the path cannot be expanded, which happens when the
     #   process working directory has been removed
@@ -734,7 +747,8 @@ module Git
     # @return [void] mutates `hash` in place
     #
     # @raise [ArgumentError] if the path begins with `~user` for a user that
-    #   does not exist
+    #   does not exist, or if a `..` in it comes directly after a symlink that
+    #   cannot be followed
     #
     # @raise [Git::Error] if the path cannot be expanded, which happens when the
     #   process working directory has been removed
@@ -802,7 +816,8 @@ module Git
     # @return [void] mutates `opts` in place
     #
     # @raise [ArgumentError] if `:repository` begins with `~user` for a user
-    #   that does not exist
+    #   that does not exist, or if a `..` in it comes directly after a symlink
+    #   that cannot be followed
     #
     # @raise [Git::Error] if the path cannot be expanded, which happens when the
     #   process working directory has been removed
@@ -859,7 +874,8 @@ module Git
     #   either spelling was given, and `:index` expanded when given
     #
     # @raise [ArgumentError] if `:repository` or `:index` begins with `~user`
-    #   for a user that does not exist
+    #   for a user that does not exist, or if a `..` in either comes directly
+    #   after a symlink that cannot be followed
     #
     # @raise [Git::Error] if a path cannot be expanded, which happens when the
     #   process working directory has been removed

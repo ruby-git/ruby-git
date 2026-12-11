@@ -4,6 +4,7 @@ require 'fileutils'
 require 'pathname'
 require 'tmpdir'
 require 'git/execution_context/repository'
+require 'git/path_resolver'
 require 'git/system_call_guard'
 
 module Git
@@ -98,6 +99,9 @@ module Git
       #
       # @raise [ArgumentError] if no block is given or the block declares no
       #   positional parameter
+      #
+      # @raise [ArgumentError] if a `..` in `new_index` comes directly after a symlink
+      #   that cannot be followed
       #
       # @raise [Git::Error] if `new_index` cannot be expanded to an absolute path
       #
@@ -196,6 +200,9 @@ module Git
       # @raise [ArgumentError] if `work_dir` does not exist on disk, if no block
       #   is given, or if the block declares no positional parameter
       #
+      # @raise [ArgumentError] if a `..` in `work_dir` comes directly after a symlink
+      #   that cannot be followed
+      #
       # @raise [Git::Error] if `work_dir` cannot be expanded to an absolute path
       #   or cannot be entered
       #
@@ -285,6 +292,9 @@ module Git
       # @raise [ArgumentError] if `must_exist: true` (the default) and
       #   `index_file` does not exist
       #
+      # @raise [ArgumentError] if a `..` in `index_file` comes directly after a symlink
+      #   that cannot be followed
+      #
       # @deprecated Use `Git.open(dir, index: path)` or
       #   `Git.bare(git_dir, index: path)` to open a repository bound to the
       #   index, or {#with_index} to bind a copy for the duration of a block.
@@ -328,6 +338,9 @@ module Git
       #
       # @raise [ArgumentError] if `must_exist: true` (the default) and
       #   `work_dir` does not exist
+      #
+      # @raise [ArgumentError] if a `..` in `work_dir` comes directly after a symlink
+      #   that cannot be followed
       #
       # @deprecated Use `Git.open(work_dir, repository: git_dir)` to open a
       #   repository bound to the working tree, adding `index:` when the
@@ -421,11 +434,14 @@ module Git
       #
       # @raise [ArgumentError] if `must_exist` is `true` and the path does not exist
       #
+      # @raise [ArgumentError] if a `..` in the path comes directly after a
+      #   symlink that cannot be followed
+      #
       # @raise [Git::Error] if the path cannot be expanded, which happens when
       #   `path` is relative and the process working directory has been removed
       #
       def context_helpers_validate_path(path, must_exist)
-        expanded = Git::SystemCallGuard.call('Failed to expand the path') { File.expand_path(path.to_s) }
+        expanded = Git::PathResolver.expand_path(path.to_s, 'Failed to expand the path')
 
         Pathname.new(expanded).tap do |expanded_path|
           raise ArgumentError, "path does not exist: #{expanded_path}" if must_exist && !expanded_path.exist?
