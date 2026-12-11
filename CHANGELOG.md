@@ -5,6 +5,25 @@
 
 # Change Log
 
+## [6.1.1](https://github.com/ruby-git/ruby-git/compare/v6.1.0...v6.1.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **archive:** Stage the archive in the real parent directory of the output file ([0b10de3](https://github.com/ruby-git/ruby-git/commit/0b10de3403c1bb265602a9be038b63fbe0782c0a)), closes [#1996](https://github.com/ruby-git/ruby-git/issues/1996)
+* **cat-file:** Keep the signature out of the message of a signed SHA-256 commit ([dbb2b4b](https://github.com/ruby-git/ruby-git/commit/dbb2b4b1aadb596d8ec06a18261c1462bf33946a)), closes [#1969](https://github.com/ruby-git/ruby-git/issues/1969)
+* **deps:** Require process_executer 4.1.2 so a failed spawn on Windows does not leak GIT_DIR ([09bb457](https://github.com/ruby-git/ruby-git/commit/09bb4572ba162f00797c1bee52b1bb9935565396)), closes [#1961](https://github.com/ruby-git/ruby-git/issues/1961)
+
+
+### Other Changes
+
+* Add a task that builds the docs from the built gem ([bf72e53](https://github.com/ruby-git/ruby-git/commit/bf72e53d02dec5b454d9f0534b133db79c6a8c79))
+* Give a linked worktree its own hooks path when the setup hook runs ([8d65a14](https://github.com/ruby-git/ruby-git/commit/8d65a149641fb51d7b5e492826aeae64a5d9dec1))
+* Publish UPGRADING.md on rubydoc.info and order the documents by reader ([e2544b7](https://github.com/ruby-git/ruby-git/commit/e2544b7a15c39744e9a9a12c6910dd9721d31b8c))
+* Record that a .. directly after a symlink follows the link ([c7eb3bf](https://github.com/ruby-git/ruby-git/commit/c7eb3bf01196578670f127643d6dd13ca290aa9e))
+* Retry the German language pack install and fail the update on a fetch error ([2c81a14](https://github.com/ruby-git/ruby-git/commit/2c81a1409e9f9c1d9b18669d32191f609e4d8e2c))
+* Skip jobs on a release PR only when its branch is in this repository ([a7ffc95](https://github.com/ruby-git/ruby-git/commit/a7ffc9540e25dad31086557d7e30b58539badac9))
+
 ## [6.1.0](https://github.com/ruby-git/ruby-git/compare/v6.0.0...v6.1.0) (2026-12-10)
 
 
