@@ -85,7 +85,7 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency 'fuubar', '~> 2.5'
   spec.add_development_dependency 'i18n', '< 1.15' if pin_old_i18n
   spec.add_development_dependency 'irb', '~> 1.16' if install_irb
-  spec.add_development_dependency 'main_branch_shared_rubocop_config', '~> 0.1'
+  spec.add_development_dependency 'main_branch_shared_rubocop_config', '~> 0.1', '>= 0.1.4'
   spec.add_development_dependency 'parallel_tests', '~> 5.6'
   spec.add_development_dependency 'rake', '~> 13.3'
   spec.add_development_dependency 'redcarpet', '~> 3.6' if install_docs
