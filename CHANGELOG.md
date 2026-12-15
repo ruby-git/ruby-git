@@ -5,6 +5,35 @@
 
 # Change Log
 
+## [6.1.1](https://github.com/ruby-git/ruby-git/compare/v6.1.0...v6.1.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **archive:** Stage the archive in the real parent directory of the output file ([0b10de3](https://github.com/ruby-git/ruby-git/commit/0b10de3403c1bb265602a9be038b63fbe0782c0a)), refs [#1996](https://github.com/ruby-git/ruby-git/issues/1996)
+* **cat-file:** Keep the signature out of the message of a signed SHA-256 commit ([dbb2b4b](https://github.com/ruby-git/ruby-git/commit/dbb2b4b1aadb596d8ec06a18261c1462bf33946a)), refs [#1969](https://github.com/ruby-git/ruby-git/issues/1969)
+* **deps:** Require process_executer 4.1.2 so a failed spawn on Windows does not leak GIT_DIR ([09bb457](https://github.com/ruby-git/ruby-git/commit/09bb4572ba162f00797c1bee52b1bb9935565396)), refs [#1961](https://github.com/ruby-git/ruby-git/issues/1961)
+* Follow a symlink that comes directly before a .. in a repository path, as git does ([5be9272](https://github.com/ruby-git/ruby-git/commit/5be927287b3c11ecc9a89da7b4b29ac703eae0ae))
+* Parse SHA-256 object IDs in fsck output ([ba412af](https://github.com/ruby-git/ruby-git/commit/ba412aff0a060518560a024f3b0a2784ec9cbadf))
+
+
+### Other Changes
+
+* Add .gitattributes to check out files with LF line endings ([a75c635](https://github.com/ruby-git/ruby-git/commit/a75c6353af4c629dd3ef5eaac2014ca385616753))
+* Add a task that builds the docs from the built gem ([bf72e53](https://github.com/ruby-git/ruby-git/commit/bf72e53d02dec5b454d9f0534b133db79c6a8c79))
+* Do not state a 40-character length for object IDs ([3f234fd](https://github.com/ruby-git/ruby-git/commit/3f234fd195ce545d2d546ccfca932ed91195bd4e))
+* Expand 8.3 short names in the Windows temp directory ([d7a78cc](https://github.com/ruby-git/ruby-git/commit/d7a78cc562f801b7bc1659e113234f1fd219bf48)), refs [#2006](https://github.com/ruby-git/ruby-git/issues/2006)
+* Give a linked worktree its own hooks path when the setup hook runs ([8d65a14](https://github.com/ruby-git/ruby-git/commit/8d65a149641fb51d7b5e492826aeae64a5d9dec1))
+* Publish UPGRADING.md on rubydoc.info and order the documents by reader ([e2544b7](https://github.com/ruby-git/ruby-git/commit/e2544b7a15c39744e9a9a12c6910dd9721d31b8c))
+* **readme:** Remove the v6.0.0 release banner ([5352f9f](https://github.com/ruby-git/ruby-git/commit/5352f9ffc20d63a8b56aa347a2ac491c860e2fa6))
+* Record that a .. directly after a symlink follows the link ([c7eb3bf](https://github.com/ruby-git/ruby-git/commit/c7eb3bf01196578670f127643d6dd13ca290aa9e))
+* Remove the local Layout/EndOfLine setting ([66d4030](https://github.com/ruby-git/ruby-git/commit/66d4030f3abb03a64a1d795f45ab4a5917f34801))
+* Require main_branch_shared_rubocop_config 0.1.4 or later ([c872246](https://github.com/ruby-git/ruby-git/commit/c872246026a9760f246b2dd8decf7ca25400e539))
+* Retry the German language pack install and fail the update on a fetch error ([2c81a14](https://github.com/ruby-git/ruby-git/commit/2c81a1409e9f9c1d9b18669d32191f609e4d8e2c))
+* Say which SHA-256 fixes a maintenance branch gets ([c91ad46](https://github.com/ruby-git/ruby-git/commit/c91ad462a23f70b4c8147fe7ee1efa9bb49f3d93))
+* Skip jobs on a release PR only when its branch is in this repository ([a7ffc95](https://github.com/ruby-git/ruby-git/commit/a7ffc9540e25dad31086557d7e30b58539badac9))
+* Tighten the fsck parser specs for SHA-256 object IDs ([a1f3e45](https://github.com/ruby-git/ruby-git/commit/a1f3e45be03f97ae59b146bafe6e6c48844b6df2))
+
 ## [6.1.0](https://github.com/ruby-git/ruby-git/compare/v6.0.0...v6.1.0) (2026-12-10)
 
 
