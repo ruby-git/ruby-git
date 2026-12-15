@@ -54,7 +54,7 @@ RSpec.describe Git::Parsers::Fsck, :integration do
       end
     end
 
-    context 'in a SHA-256 repository' do
+    context 'when the repository uses SHA-256' do
       # Git.init has no object_format: option, so the repository is created with a raw
       # git init. --initial-branch pins the branch name, as the shared context does.
       let(:repo) do
@@ -89,10 +89,10 @@ RSpec.describe Git::Parsers::Fsck, :integration do
         expect(result.root).not_to be_empty
       end
 
-      it 'returns root commits as FsckObject with :commit type' do
+      it 'returns each root commit with its object ID' do
         result = parse(git_fsck('--root'))
         expect(result.root).to contain_exactly(
-          have_attributes(type: :commit, oid: repo.rev_parse('main')),
+          have_attributes(type: :commit, oid: repo.rev_parse(initial_branch)),
           have_attributes(type: :commit, oid: repo.rev_parse('HEAD'))
         )
       end
@@ -106,11 +106,11 @@ RSpec.describe Git::Parsers::Fsck, :integration do
         repo.tag_create('v1.0.0', annotate: true, message: 'Version 1.0.0')
       end
 
-      it 'returns tagged objects with tag name' do
+      it 'returns the tagged object with its tag name and object ID' do
         result = parse(git_fsck('--tags'))
-        tag_obj = result.tagged.find { |t| t.name == 'v1.0.0' }
-        expect(tag_obj).not_to be_nil
-        expect(tag_obj.oid).to eq(repo.rev_parse('HEAD'))
+        expect(result.tagged).to contain_exactly(
+          have_attributes(type: :commit, name: 'v1.0.0', oid: repo.rev_parse('HEAD'))
+        )
       end
     end
   end
