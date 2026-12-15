@@ -96,7 +96,7 @@ module Git
   #
   #   The commit object ID (SHA) that this branch points to (aka HEAD)
   #
-  #   @return [String, nil] the full 40-character object ID, or nil if branch is
+  #   @return [String, nil] the full hexadecimal object ID, or nil if branch is
   #   unborn (no commits yet)
   #
   # @!attribute [r] current
