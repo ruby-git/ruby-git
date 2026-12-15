@@ -5,6 +5,25 @@
 
 # Change Log
 
+## [5.7.3](https://github.com/ruby-git/ruby-git/compare/v5.7.2...v5.7.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **cat-file:** Keep the signature out of the message of a signed SHA-256 commit ([72d2041](https://github.com/ruby-git/ruby-git/commit/72d2041b1cd0bfb8b201dab61027ffd28c92c0ae)), refs [#1969](https://github.com/ruby-git/ruby-git/issues/1969)
+* **deps:** Require process_executer 4.1.2 so a failed spawn on Windows does not leak GIT_DIR ([271b9dc](https://github.com/ruby-git/ruby-git/commit/271b9dcff8957a21140a847f465e75d68f702b04)), refs [#1961](https://github.com/ruby-git/ruby-git/issues/1961)
+* Parse SHA-256 object IDs in fsck output ([c8aeac9](https://github.com/ruby-git/ruby-git/commit/c8aeac9025f16bdfe1c3ef0287a7e740349285e0)), refs [#1968](https://github.com/ruby-git/ruby-git/issues/1968)
+
+
+### Other Changes
+
+* Do not state a 40-character length for object IDs ([684257c](https://github.com/ruby-git/ruby-git/commit/684257c457129f20c0f5b66728033cfd9f80006a)), refs [#1986](https://github.com/ruby-git/ruby-git/issues/1986)
+* Expand 8.3 short names in the Windows temp directory ([bb200de](https://github.com/ruby-git/ruby-git/commit/bb200de59231b9ae5eafbc719f580804a742a0db)), refs [#2006](https://github.com/ruby-git/ruby-git/issues/2006)
+* Give a linked worktree its own hooks path when the setup hook runs ([f71a008](https://github.com/ruby-git/ruby-git/commit/f71a008f7cd26e13ac7d28af84395a7d09307b72))
+* **readme:** Remove the v5.0.0 release banner ([4dbb5cb](https://github.com/ruby-git/ruby-git/commit/4dbb5cb2f7c10426d75a6e0b59a12c1473aedb3d))
+* Retry the German language pack install and fail the update on a fetch error ([8d65d16](https://github.com/ruby-git/ruby-git/commit/8d65d166e8cd7e51a05173eb63b7bc9cbcbb825c))
+* Skip jobs on a release PR only when its branch is in this repository ([86b34c4](https://github.com/ruby-git/ruby-git/commit/86b34c485e4aa9f0490c58224fc90da3f678a6a8))
+
 ## [5.7.2](https://github.com/ruby-git/ruby-git/compare/v5.7.1...v5.7.2) (2026-12-10)
 
 
