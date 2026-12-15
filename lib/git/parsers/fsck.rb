@@ -29,27 +29,33 @@ module Git
     # @api private
     #
     module Fsck
+      # Full object ID in a SHA-1 or SHA-256 repository
+      #
+      # It is unanchored, and alone matches the first 40 digits of a longer run. A
+      # pattern that includes it must follow it with a literal or the end of the line.
+      OID = /[0-9a-f]{40}(?:[0-9a-f]{24})?/
+
       # Pattern matcher for dangling/missing/unreachable object lines
       # Matches lines like:
       #   dangling commit abc123...
       #   missing blob def456...
       #   unreachable tree 789abc... (name)
-      OBJECT_PATTERN = /\A(dangling|missing|unreachable) (\w+) ([0-9a-f]{40})(?: \((.+)\))?\z/
+      OBJECT_PATTERN = /\A(dangling|missing|unreachable) (\w+) (#{OID})(?: \((.+)\))?\z/
 
       # Pattern matcher for warning lines
       # Matches lines like:
       #   warning in commit abc123...: message here
-      WARNING_PATTERN = /\Awarning in (\w+) ([0-9a-f]{40}): (.+)\z/
+      WARNING_PATTERN = /\Awarning in (\w+) (#{OID}): (.+)\z/
 
       # Pattern matcher for root commit lines
       # Matches lines like:
       #   root abc123...
-      ROOT_PATTERN = /\Aroot ([0-9a-f]{40})\z/
+      ROOT_PATTERN = /\Aroot (#{OID})\z/
 
       # Pattern matcher for tagged object lines
       # Matches lines like:
       #   tagged commit abc123... (tagname) in def456...
-      TAGGED_PATTERN = /\Atagged (\w+) ([0-9a-f]{40}) \((.+)\) in ([0-9a-f]{40})\z/
+      TAGGED_PATTERN = /\Atagged (\w+) (#{OID}) \((.+)\) in (#{OID})\z/
 
       module_function
 
