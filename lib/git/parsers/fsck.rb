@@ -31,6 +31,9 @@ module Git
     #
     module Fsck
       # Full object ID in a SHA-1 or SHA-256 repository
+      #
+      # It is unanchored, and alone matches the first 40 digits of a longer run. A
+      # pattern that includes it must follow it with a literal or the end of the line.
       OID = /[0-9a-f]{40}(?:[0-9a-f]{24})?/
 
       # Pattern matcher for dangling/missing/unreachable object lines

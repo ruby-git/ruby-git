@@ -174,6 +174,22 @@ RSpec.describe Git::Parsers::Fsck do
       )
     end
 
+    it 'flags no object for an ID between the SHA-1 and SHA-256 lengths' do
+      # 50 digits on every kind of line, so a pattern loosened to a range of lengths
+      # cannot pass
+      oid = 'a' * 50
+      stdout = <<~OUTPUT
+        dangling blob #{oid}
+        root #{oid}
+        tagged commit #{oid} (release) in #{oid}
+      OUTPUT
+      stderr = "error in tree #{oid}: an error\n"
+
+      result = described_class.parse(stdout, exit_status: 2, stderr: stderr)
+
+      expect(result.to_h.values).to all(be_empty)
+    end
+
     it 'returns empty result for empty output' do
       result = described_class.parse('', exit_status: 0, stderr: '')
 
