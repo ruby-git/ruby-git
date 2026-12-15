@@ -57,7 +57,7 @@ module Git
   #   @return [String] the stash reference name (e.g., 'stash@\\{0\\}')
   #
   # @!attribute [r] oid
-  #   @return [String] the full 40-character object identifier of the stash
+  #   @return [String] the full hexadecimal object identifier of the stash
   #
   # @!attribute [r] short_oid
   #   @return [String] the abbreviated object identifier (typically 7 characters)

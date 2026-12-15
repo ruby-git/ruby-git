@@ -95,7 +95,7 @@ module Git
       #       from all refs
       #
       #     @option options [Boolean, nil] :annotate_stdin (nil) transform stdin by
-      #       substituting all 40-character SHA-1 hexes with their symbolic
+      #       substituting all full hexadecimal object IDs with their symbolic
       #       names. Maps to `--annotate-stdin`.
       #
       #     @option options [Boolean, nil] :name_only (nil) print only the symbolic
