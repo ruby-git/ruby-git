@@ -15,13 +15,6 @@ Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?log
 [![AI Policy](https://img.shields.io/badge/AI%20Policy-Doc-blue)](AI_POLICY.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **v6.0.0 is released.** It is a major release that removes the APIs deprecated
-> during v5.x, raises the minimum Ruby version to 3.3 and the minimum git version
-> to 2.43.0, and changes a few behaviors that had no deprecation path. See
-> [Upgrading to v6.x](UPGRADING.md#upgrading-to-v6x) for the migration guide and
-> [CHANGELOG.md](CHANGELOG.md) for full release notes. v5.x continues to receive
-> fixes from the `5.x` branch.
-
 - [Summary](#summary)
 - [Install](#install)
 - [Quick start](#quick-start)
