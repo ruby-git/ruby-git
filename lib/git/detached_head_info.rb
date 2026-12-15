@@ -39,7 +39,7 @@ module Git
   #
   #   The commit object ID (SHA) that HEAD points to
   #
-  #   @return [String] the full 40-character object ID
+  #   @return [String] the full hexadecimal object ID
   #
   DetachedHeadInfo = Data.define(:target_oid) do
     # @return [Boolean] always true for DetachedHeadInfo
