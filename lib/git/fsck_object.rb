@@ -16,7 +16,7 @@ module Git
 
     # The object identifier (OID) of the object
     #
-    # @return [String] the 40-character object identifier
+    # @return [String] the full hexadecimal object identifier
     attr_reader :oid
 
     # A warning or error message associated with this object
@@ -33,7 +33,7 @@ module Git
     #
     # @param type [Symbol] the object type (:commit, :tree, :blob, or :tag)
     #
-    # @param oid [String] the 40-character object identifier
+    # @param oid [String] the full hexadecimal object identifier
     #
     # @param message [String, nil] optional warning/error message
     #

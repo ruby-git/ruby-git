@@ -4,7 +4,7 @@ require 'spec_helper'
 require 'git/parsers/fsck'
 
 RSpec.describe Git::Parsers::Fsck do
-  # Use exactly 40-character SHAs as git requires
+  # SHA-1 object IDs
   let(:sha1) { 'abc123def456789012345678901234567890abcd' } # 40 chars
   let(:sha2) { 'def456789012345678901234567890abcdef0123' } # 40 chars
   let(:sha3) { '111222333444555666777888999000aaabbbcccd' } # 40 chars
@@ -105,6 +105,44 @@ RSpec.describe Git::Parsers::Fsck do
       expect(result.warnings.size).to eq(1)
       expect(result.root.size).to eq(1)
       expect(result.tagged.size).to eq(1)
+    end
+
+    it 'preserves full SHA-256 IDs across all finding lists' do
+      # A different ID on every line, and two on the tagged line, so a capture from the
+      # wrong position cannot pass
+      dangling, missing, unreachable, warning, root, tagged, tag =
+        %w[1 2 3 4 5 6 7].map { |digit| digit * 64 }
+      stdout = <<~OUTPUT
+        dangling blob #{dangling}
+        missing blob #{missing}
+        unreachable blob #{unreachable}
+        warning in tree #{warning}: a warning
+        root #{root}
+        tagged commit #{tagged} (release) in #{tag}
+      OUTPUT
+
+      result = described_class.parse(stdout)
+
+      expect(result.to_h.transform_values { |objects| objects.map(&:oid) }).to eq(
+        dangling: [dangling], missing: [missing], unreachable: [unreachable], warnings: [warning],
+        root: [root], tagged: [tagged]
+      )
+    end
+
+    it 'flags no object for an ID between the SHA-1 and SHA-256 lengths' do
+      # 50 digits on every kind of line, so a pattern loosened to a range of lengths
+      # cannot pass
+      oid = 'a' * 50
+      stdout = <<~OUTPUT
+        dangling blob #{oid}
+        warning in tree #{oid}: a warning
+        root #{oid}
+        tagged commit #{oid} (release) in #{oid}
+      OUTPUT
+
+      result = described_class.parse(stdout)
+
+      expect(result.to_h.values).to all(be_empty)
     end
 
     it 'returns empty result for empty output' do

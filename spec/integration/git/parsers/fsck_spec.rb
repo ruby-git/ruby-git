@@ -52,6 +52,26 @@ RSpec.describe Git::Parsers::Fsck, :integration do
       end
     end
 
+    context 'when the repository uses SHA-256' do
+      # Git.init has no object_format: option, so the repository is created with a raw
+      # git init. --initial-branch pins the branch name, as the shared context does.
+      let(:repo) do
+        Git::ExecutionContext::Global.new.command_capturing(
+          'init', '--object-format=sha256', "--initial-branch=#{initial_branch}", repo_dir
+        )
+        Git.open(repo_dir)
+      end
+
+      it 'returns the full object ID of a dangling blob' do
+        write_file('orphan.txt', 'orphaned content')
+        # The gem has no hash-object command
+        oid = execution_context.command_capturing('hash-object', '-w', File.join(repo_dir, 'orphan.txt')).stdout.strip
+
+        expect(described_class.parse(git_fsck_output).dangling)
+          .to contain_exactly(have_attributes(type: :blob, oid: oid))
+      end
+    end
+
     context 'with root commits' do
       before do
         write_file('file.txt', 'content')
@@ -69,13 +89,13 @@ RSpec.describe Git::Parsers::Fsck, :integration do
         expect(result.root).not_to be_empty
       end
 
-      it 'returns root commits as FsckObject with :commit type' do
+      it 'returns each root commit with its object ID' do
         output = git_fsck_output('--root')
         result = described_class.parse(output)
-        result.root.each do |obj|
-          expect(obj.type).to eq(:commit)
-          expect(obj.oid).to match(/^[0-9a-f]{40}$/)
-        end
+        expect(result.root).to contain_exactly(
+          have_attributes(type: :commit, oid: repo.rev_parse(initial_branch)),
+          have_attributes(type: :commit, oid: repo.rev_parse('HEAD'))
+        )
       end
     end
 
@@ -87,12 +107,12 @@ RSpec.describe Git::Parsers::Fsck, :integration do
         repo.tag_create('v1.0.0', annotate: true, message: 'Version 1.0.0')
       end
 
-      it 'returns tagged objects with tag name' do
+      it 'returns the tagged object with its tag name and object ID' do
         output = git_fsck_output('--tags')
         result = described_class.parse(output)
-        tag_obj = result.tagged.find { |t| t.name == 'v1.0.0' }
-        expect(tag_obj).not_to be_nil
-        expect(tag_obj.oid).to match(/^[0-9a-f]{40}$/)
+        expect(result.tagged).to contain_exactly(
+          have_attributes(type: :commit, name: 'v1.0.0', oid: repo.rev_parse('HEAD'))
+        )
       end
     end
   end
