@@ -121,6 +121,16 @@ RSpec.describe Git::Commands::Commit do
 
         command.call(message: '')
       end
+
+      it 'repeats --message for each value in an array' do
+        expect_command_capturing(
+          'commit',
+          '--message=First paragraph',
+          '--message=Second paragraph'
+        ).and_return(command_result)
+
+        command.call(message: ['First paragraph', 'Second paragraph'])
+      end
     end
 
     context 'with the :file option' do
