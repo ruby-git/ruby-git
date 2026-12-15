@@ -19,6 +19,9 @@ Dir[File.join(__dir__, 'support', '**', '*.rb')].each do |f|
   require f
 end
 
+# Must run before anything creates a temp directory
+LongTempDirectory.apply
+
 # Configure RSpec
 RSpec.configure do |config|
   # Enable flags like --only-failures and --next-failure
@@ -145,6 +148,28 @@ def unless_command(command, feature)
   return false if found
 
   "#{feature} requires the `#{command}` executable, which was not found on PATH"
+end
+
+# Returns `false` on Windows, otherwise a skip-reason string.
+#
+# Pass the return value as `skip:` metadata to an example or group.
+#
+# @param feature [String] the feature name to include in the skip reason
+#
+# @return [false, String] `false` if the platform is Windows; otherwise a
+#   human-readable skip reason string
+#
+# @example Skip an example group everywhere but Windows
+#   RSpec.describe MyFeature, skip: unless_windows('A junction') do
+#     it 'works' do
+#       # ...
+#     end
+#   end
+#
+def unless_windows(feature)
+  return false if Gem.win_platform?
+
+  "#{feature} exists only on Windows"
 end
 
 def ci_build? = ENV.fetch('GITHUB_ACTIONS', 'false') == 'true'
