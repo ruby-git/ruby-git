@@ -19,6 +19,9 @@ Dir[File.join(__dir__, 'support', '**', '*.rb')].each do |f|
   require f
 end
 
+# Must run before anything creates a temp directory
+LongTempDirectory.apply
+
 # Configure RSpec
 RSpec.configure do |config|
   # Enable flags like --only-failures and --next-failure
