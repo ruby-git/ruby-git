@@ -514,6 +514,14 @@ maintenance branch, which targets that branch directly.
 Support for a major series ends when the second major after it is released. v4.x
 support ended when v6.0.0 shipped, and v5.x is supported until v7.0.0 ships.
 
+A problem that appears only in a SHA-256 repository is a bug, because the gem returns
+a wrong result there where a caller expects a correct one or an error. It is fixed on
+`main`. The fix is backported to a maintenance branch only when it is backward
+compatible and needs no other change that the branch lacks. A maintenance branch's CI
+does not run the integration specs against SHA-256 repositories, so the branch may
+have problems there that `main` has fixed. Use the latest major series with a SHA-256
+repository.
+
 ## Project announcements
 
 ### 2026-10-28: v6.0.0 released

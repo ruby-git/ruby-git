@@ -41,6 +41,17 @@ fails in the `commit-msg` hook from `main`.
 | `main` | New features, breaking changes, all active development. It releases the v6.x series; every v5.x release is cut from `5.x` |
 | `5.x` | Security fixes, backward-compatible bug fixes, and backward-compatible features at the maintainers' discretion for the v5.x series |
 
+A fix is backported only when it stands on the maintenance branch's own code: the port
+needs no other change that the branch lacks. When part of a fix depends on a change
+that was not backported, backport the part that does not and say in the pull request
+what was left out. The fsck fix for SHA-256 object IDs went to `5.x` this way: the
+object ID patterns were ported, and reading warnings from stderr was not.
+
+A problem that appears only in a SHA-256 repository is a bug, not a missing feature,
+and follows the same rule. A backported fix brings its own SHA-256 specs, but CI on a
+maintenance branch does not run the integration specs against SHA-256 repositories;
+that run is for `main` only.
+
 A fix that changes the class of a raised exception is a backward-compatible bug fix
 only when every `rescue` clause that caught the old class still catches the new one:
 the new class subclasses the old, or the old is kept as a catchable alias. Otherwise it
