@@ -363,6 +363,12 @@ Converting errors from outside the gem:
   be followed. Expand them with `Git::PathResolver.expand_path` or
   `Git::PathResolver.resolve_path`, never a bare `File.expand_path`
   ([ADR-0012](../../../docs/adr/0012-a-dot-dot-directly-after-a-symlink-follows-the-link.md))
+- A path to an ordinary file that the caller names for git to read or write, such as a
+  patch or a message file, is relative to the process working directory. Git may run in
+  another directory or move to one, so make the path absolute with
+  `Git::PathResolver.absolute_path`, never with `expand_path`, unless a spec run from
+  outside the working tree shows that git reads the right file
+  ([ADR-0013](../../../docs/adr/0013-a-relative-path-to-a-callers-file-starts-from-the-process-working-directory-at-the-time-of-the-call.md))
 - Paths stored as `Pathname` objects on `Git::Repository`
 - `Git::EscapedPath` for paths with special characters
 - Handle Windows path separators; test with Unicode filenames
