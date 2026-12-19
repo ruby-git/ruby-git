@@ -20,7 +20,7 @@ module Git
       #
       # With `--null`, git separates the path and line number fields with NUL
       # bytes: `treeish:filename\0linenum\0text\n`. This keeps filenames that
-      # contain `:<digits>:` from being confused with the line-number delimiter.
+      # contain newlines or `:<digits>:` from being split at those characters.
       #
       # @param output [String] raw output from `git grep --null --line-number`
       #
@@ -30,12 +30,11 @@ module Git
       # @api private
       #
       def parse(output)
-        output.each_line.with_object(Hash.new { |h, k| h[k] = [] }) do |line, hsh|
-          filename, line_num, text = line.chomp.split("\0", 3)
-          next unless text && line_num.match?(/\A\d+\z/)
-
-          hsh[filename] << [line_num.to_i, text]
+        matches = Hash.new { |h, k| h[k] = [] }
+        output.scan(/([^\0]+)\0(\d+)\0([^\n]*)(?:\n|\z)/) do |filename, line_num, text|
+          matches[filename] << [line_num.to_i, text.delete_suffix("\r")]
         end
+        matches
       end
     end
   end
