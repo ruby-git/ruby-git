@@ -154,7 +154,8 @@ exec ssh -i /path/to/private_key "$@"
 How SSH configuration is determined:
 
 - If the API call does not specify `git_ssh`, the gem uses the global config
-  (`Git.configure { |c| c.git_ssh = ... }`).
+  (`Git.configure { |c| c.git_ssh = ... }`). If the global setting is unset, the
+  gem uses `GIT_SSH` from the environment.
 - If the call specifies `git_ssh: nil`, the gem unsets `GIT_SSH` for that
   instance, so git uses its default `ssh` command.
 - If `git_ssh` is a non-empty string, the gem uses it for that instance instead of
