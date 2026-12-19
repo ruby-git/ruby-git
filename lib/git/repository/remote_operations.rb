@@ -596,8 +596,11 @@ module Git
       module Private
         module_function
 
-        # @param execution_context [Git::ExecutionContext::Repository]
+        # @param execution_context [Git::ExecutionContext::Repository] the repository execution context
+        #
         # @return [String] directory used to resolve relative remote paths
+        #
+        # @api private
         def remote_directory(execution_context)
           execution_context.git_work_dir || execution_context.git_dir
         end
