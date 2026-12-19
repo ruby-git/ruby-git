@@ -39,6 +39,7 @@ module Git
           flag_option %i[fetch f]
           flag_option :tags, negatable: true
           value_option :mirror, inline: true
+          execution_option :chdir
 
           end_of_options
 

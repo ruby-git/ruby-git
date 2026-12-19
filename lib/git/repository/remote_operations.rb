@@ -49,6 +49,9 @@ module Git
       # tracking references are updated but the working directory is not
       # modified.
       #
+      # Relative remote paths, including paths in remote configuration, start at
+      # the working tree root or the Git directory for a bare repository.
+      #
       # @example Fetch from the default remote
       #   repo.fetch
       #
@@ -134,8 +137,9 @@ module Git
         opts = opts.dup
         refspecs = Array(opts.delete(:ref)).compact
         positionals = [*([remote] if remote), *refspecs]
+        directory = Private.remote_directory(@execution_context)
 
-        Git::Commands::Fetch.new(@execution_context).call(*positionals, **opts, merge: true).stdout
+        Git::Commands::Fetch.new(@execution_context).call(*positionals, **opts, merge: true, chdir: directory).stdout
       end
 
       # Option keys accepted by {#pull}
@@ -155,6 +159,9 @@ module Git
       # default mode, `git pull` is shorthand for `git fetch` followed by
       # `git merge FETCH_HEAD`. The merge editor is suppressed (`--no-edit`) and
       # progress output is silenced (`--no-progress`) by default.
+      #
+      # Relative remote paths, including paths in remote configuration, start at
+      # the working tree root.
       #
       # @example Pull from the default remote and branch
       #   repo.pull
@@ -229,6 +236,9 @@ module Git
       private_constant :PUSH_ALLOWED_OPTS
 
       # Push refs to a remote repository
+      #
+      # Relative remote paths, including paths in remote configuration, start at
+      # the working tree root or the Git directory for a bare repository.
       #
       # @example Push using the current branch's default remote and push configuration
       #   repo.push
@@ -318,6 +328,9 @@ module Git
       # Associates `name` with `url` and optionally fetches immediately or
       # configures which branches are tracked.
       #
+      # An immediate fetch resolves a relative URL from the working tree root or
+      # the Git directory for a bare repository.
+      #
       # @example Add a remote
       #   repo.remote_add('upstream', 'https://github.com/user/repo.git')
       #
@@ -363,6 +376,7 @@ module Git
         url = url.repo.to_s if url.is_a?(Git::Repository)
         opts = Private.normalize_add_remote_keys(opts)
         SharedPrivate.assert_valid_opts!(REMOTE_ADD_ALLOWED_OPTS, **opts)
+        opts = opts.merge(chdir: Private.remote_directory(@execution_context)) if opts[:fetch]
         Git::Commands::Remote::Add.new(@execution_context).call(name, url, **opts)
 
         nil
@@ -522,6 +536,9 @@ module Git
       # mapping ref types to name/sha pairs. The remote is contacted but no local
       # objects are created or updated.
       #
+      # Relative remote paths, including paths in remote configuration, start at
+      # the working tree root or the Git directory for a bare repository.
+      #
       # @example List all refs from the local repository
       #   repo.ls_remote
       #   # => {"head"=>{ref: "HEAD", sha: "abc123"},
@@ -567,8 +584,9 @@ module Git
       def ls_remote(location = nil, opts = {})
         SharedPrivate.assert_valid_opts!(LS_REMOTE_ALLOWED_OPTS, **opts)
         repository = location || '.'
-        output_lines = Git::Commands::LsRemote.new(@execution_context).call(repository, **opts).stdout.split("\n")
-        Git::Parsers::LsRemote.parse_output(output_lines)
+        result = Git::Commands::LsRemote.new(@execution_context)
+                                        .call(repository, **opts, chdir: Private.remote_directory(@execution_context))
+        Git::Parsers::LsRemote.parse_output(result.stdout.split("\n"))
       end
 
       # Helpers private to the `RemoteOperations` topic module
@@ -577,6 +595,12 @@ module Git
       #
       module Private
         module_function
+
+        # @param execution_context [Git::ExecutionContext::Repository]
+        # @return [String] directory used to resolve relative remote paths
+        def remote_directory(execution_context)
+          execution_context.git_work_dir || execution_context.git_dir
+        end
 
         # Resolve the (remote, opts) pair for {#fetch}, supporting the hash-only form
         #
@@ -715,7 +739,8 @@ module Git
         #
         def push_refs(execution_context, remote, branch, opts)
           positionals = [remote, branch].compact
-          Git::Commands::Push.new(execution_context).call(*positionals, **opts.except(:tags))
+          Git::Commands::Push.new(execution_context)
+                             .call(*positionals, **opts.except(:tags), chdir: remote_directory(execution_context))
         end
 
         # Return true when tags must be pushed in a second separate invocation
@@ -757,7 +782,8 @@ module Git
         # @api private
         #
         def push_tags(execution_context, remote, opts)
-          Git::Commands::Push.new(execution_context).call(*[remote].compact, **opts)
+          Git::Commands::Push.new(execution_context)
+                             .call(*[remote].compact, **opts, chdir: remote_directory(execution_context))
         end
 
         # Normalize deprecated option keys for {#remote_add} to their canonical equivalents
