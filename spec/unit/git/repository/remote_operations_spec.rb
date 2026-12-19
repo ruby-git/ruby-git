@@ -10,7 +10,8 @@ require 'git/repository/remote_operations'
 # option whitelisting, delegation contracts).
 
 RSpec.describe Git::Repository::RemoteOperations do
-  let(:execution_context) { instance_double(Git::ExecutionContext::Repository) }
+  let(:remote_directory) { '/path/to/worktree' }
+  let(:execution_context) { instance_double(Git::ExecutionContext::Repository, git_work_dir: remote_directory) }
   let(:described_instance) { Git::Repository.new(execution_context: execution_context) }
 
   # ---------------------------------------------------------------------------
@@ -39,7 +40,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'calls Fetch#call with the default remote and merge: true' do
         expect(fetch_command)
-          .to receive(:call).with('origin', merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
 
@@ -56,7 +57,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'passes the remote as the first positional argument' do
         expect(fetch_command)
-          .to receive(:call).with('upstream', merge: true).and_return(fetch_result)
+          .to receive(:call).with('upstream', merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -75,7 +76,7 @@ RSpec.describe Git::Repository::RemoteOperations do
         # cannot mistake this value for an option (see Git::Commands::Fetch).
         expect(fetch_command)
           .to receive(:call)
-          .with(option_like_remote, 'some/ref/head', merge: true)
+          .with(option_like_remote, 'some/ref/head', merge: true, chdir: remote_directory)
           .and_return(fetch_result)
         result
       end
@@ -88,7 +89,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'treats the Hash as opts and omits the remote positional argument' do
         expect(fetch_command)
-          .to receive(:call).with(prune: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with(prune: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -100,7 +101,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'forwards :all to the command' do
         expect(fetch_command)
-          .to receive(:call).with('origin', all: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', all: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -112,7 +113,8 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'appends the refspec as a positional argument after the remote' do
         expect(fetch_command)
-          .to receive(:call).with('origin', 'refs/heads/main', merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', 'refs/heads/main', merge: true,
+                                                               chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -122,8 +124,9 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'appends each refspec as a separate positional argument' do
         expect(fetch_command)
-          .to receive(:call).with('origin', 'refs/heads/main', 'refs/heads/develop', merge: true)
-          .and_return(fetch_result)
+          .to receive(:call).with('origin', 'refs/heads/main', 'refs/heads/develop', merge: true,
+                                                                                     chdir: remote_directory)
+                            .and_return(fetch_result)
         result
       end
     end
@@ -144,7 +147,8 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it "normalizes :'update-head-ok' to :update_head_ok" do
         expect(fetch_command)
-          .to receive(:call).with('origin', update_head_ok: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', update_head_ok: true, merge: true,
+                                            chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -154,7 +158,8 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it "normalizes :'prune-tags' to :prune_tags" do
         expect(fetch_command)
-          .to receive(:call).with('origin', prune_tags: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', prune_tags: true, merge: true,
+                                            chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -164,7 +169,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'normalizes the String key to a Symbol before validating options' do
         expect(fetch_command)
-          .to receive(:call).with('origin', force: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', force: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -186,7 +191,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'passes :p directly to the command (the DSL handles the alias)' do
         expect(fetch_command)
-          .to receive(:call).with('origin', p: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', p: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -196,7 +201,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'passes :t directly to the command' do
         expect(fetch_command)
-          .to receive(:call).with('origin', t: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', t: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -206,7 +211,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'passes :f directly to the command' do
         expect(fetch_command)
-          .to receive(:call).with('origin', f: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', f: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -216,7 +221,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'passes :u directly to the command' do
         expect(fetch_command)
-          .to receive(:call).with('origin', u: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', u: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -226,7 +231,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'passes :P directly to the command' do
         expect(fetch_command)
-          .to receive(:call).with('origin', P: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', P: true, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -238,7 +243,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'forwards :depth to the command' do
         expect(fetch_command)
-          .to receive(:call).with('origin', depth: 5, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', depth: 5, merge: true, chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -250,7 +255,8 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'forwards :unshallow to the command' do
         expect(fetch_command)
-          .to receive(:call).with('origin', unshallow: true, merge: true).and_return(fetch_result)
+          .to receive(:call).with('origin', unshallow: true, merge: true,
+                                            chdir: remote_directory).and_return(fetch_result)
         result
       end
     end
@@ -388,8 +394,8 @@ RSpec.describe Git::Repository::RemoteOperations do
         result
       end
 
-      it 'calls Push#call with no positional args and no options' do
-        expect(push_command).to receive(:call).with(no_args).and_return(push_result)
+      it 'starts Git in the repository without passing push arguments' do
+        expect(push_command).to receive(:call).with(chdir: remote_directory).and_return(push_result)
         result
       end
 
@@ -405,7 +411,7 @@ RSpec.describe Git::Repository::RemoteOperations do
       subject(:result) { described_instance.push('upstream') }
 
       it 'passes the remote as the first positional argument' do
-        expect(push_command).to receive(:call).with('upstream').and_return(push_result)
+        expect(push_command).to receive(:call).with('upstream', chdir: remote_directory).and_return(push_result)
         result
       end
     end
@@ -416,7 +422,7 @@ RSpec.describe Git::Repository::RemoteOperations do
       subject(:result) { described_instance.push('origin', 'main') }
 
       it 'passes both remote and branch as positional arguments' do
-        expect(push_command).to receive(:call).with('origin', 'main').and_return(push_result)
+        expect(push_command).to receive(:call).with('origin', 'main', chdir: remote_directory).and_return(push_result)
         result
       end
     end
@@ -427,7 +433,7 @@ RSpec.describe Git::Repository::RemoteOperations do
       subject(:result) { described_instance.push(force: true) }
 
       it 'treats the Hash as opts and omits the remote positional argument' do
-        expect(push_command).to receive(:call).with(force: true).and_return(push_result)
+        expect(push_command).to receive(:call).with(force: true, chdir: remote_directory).and_return(push_result)
         result
       end
     end
@@ -438,7 +444,8 @@ RSpec.describe Git::Repository::RemoteOperations do
       subject(:result) { described_instance.push('origin', force: true) }
 
       it 'treats the Hash as opts and passes only the remote positionally' do
-        expect(push_command).to receive(:call).with('origin', force: true).and_return(push_result)
+        expect(push_command).to receive(:call).with('origin', force: true,
+                                                              chdir: remote_directory).and_return(push_result)
         result
       end
     end
@@ -450,14 +457,16 @@ RSpec.describe Git::Repository::RemoteOperations do
       let(:second_result) { command_result('tags push') }
 
       it 'issues two Git::Commands::Push calls' do
-        expect(push_command).to receive(:call).with('origin', 'main').and_return(first_result)
-        expect(push_command).to receive(:call).with('origin', tags: true).and_return(second_result)
+        expect(push_command).to receive(:call).with('origin', 'main', chdir: remote_directory).and_return(first_result)
+        expect(push_command).to receive(:call).with('origin', tags: true,
+                                                              chdir: remote_directory).and_return(second_result)
         described_instance.push('origin', 'main', tags: true)
       end
 
       it 'returns the stdout from the tags push (second call)' do
-        allow(push_command).to receive(:call).with('origin', 'main').and_return(first_result)
-        allow(push_command).to receive(:call).with('origin', tags: true).and_return(second_result)
+        allow(push_command).to receive(:call).with('origin', 'main', chdir: remote_directory).and_return(first_result)
+        allow(push_command).to receive(:call).with('origin', tags: true,
+                                                             chdir: remote_directory).and_return(second_result)
         expect(described_instance.push('origin', 'main', tags: true)).to eq('tags push')
       end
     end
@@ -468,12 +477,15 @@ RSpec.describe Git::Repository::RemoteOperations do
       let(:mirror_result) { command_result('mirror push') }
 
       it 'issues only one Git::Commands::Push call (mirror subsumes tags)' do
-        expect(push_command).to receive(:call).once.with('origin', 'main', mirror: true).and_return(mirror_result)
+        expect(push_command).to receive(:call).once.with(
+          'origin', 'main', mirror: true, chdir: remote_directory
+        ).and_return(mirror_result)
         described_instance.push('origin', 'main', mirror: true, tags: true)
       end
 
       it 'returns the stdout from the single mirror push' do
-        allow(push_command).to receive(:call).with('origin', 'main', mirror: true).and_return(mirror_result)
+        allow(push_command).to receive(:call).with('origin', 'main', mirror: true,
+                                                                     chdir: remote_directory).and_return(mirror_result)
         expect(described_instance.push('origin', 'main', mirror: true, tags: true)).to eq('mirror push')
       end
     end
@@ -485,14 +497,16 @@ RSpec.describe Git::Repository::RemoteOperations do
       let(:all_tags_result) { command_result('all tags push') }
 
       it 'issues two Git::Commands::Push calls' do
-        expect(push_command).to receive(:call).with('origin', all: true).and_return(all_result)
-        expect(push_command).to receive(:call).with('origin', all: true, tags: true).and_return(all_tags_result)
+        expect(push_command).to receive(:call).with('origin', all: true, chdir: remote_directory).and_return(all_result)
+        expect(push_command).to receive(:call).with('origin', all: true, tags: true,
+                                                              chdir: remote_directory).and_return(all_tags_result)
         described_instance.push('origin', all: true, tags: true)
       end
 
       it 'returns the stdout from the tags push (second call)' do
-        allow(push_command).to receive(:call).with('origin', all: true).and_return(all_result)
-        allow(push_command).to receive(:call).with('origin', all: true, tags: true).and_return(all_tags_result)
+        allow(push_command).to receive(:call).with('origin', all: true, chdir: remote_directory).and_return(all_result)
+        allow(push_command).to receive(:call).with('origin', all: true, tags: true,
+                                                             chdir: remote_directory).and_return(all_tags_result)
         expect(described_instance.push('origin', all: true, tags: true)).to eq('all tags push')
       end
     end
@@ -504,15 +518,17 @@ RSpec.describe Git::Repository::RemoteOperations do
       let(:tags_result) { command_result('tags') }
 
       it 'converts the Boolean to tags: true and issues two calls' do
-        expect(push_command).to receive(:call).with('origin', 'main').and_return(refs_result)
-        expect(push_command).to receive(:call).with('origin', tags: true).and_return(tags_result)
+        expect(push_command).to receive(:call).with('origin', 'main', chdir: remote_directory).and_return(refs_result)
+        expect(push_command).to receive(:call).with('origin', tags: true,
+                                                              chdir: remote_directory).and_return(tags_result)
         described_instance.push('origin', 'main', true)
       end
     end
 
     context 'with Boolean false as third argument (legacy shorthand)' do
       it 'converts the Boolean to tags: false and issues one call (no tags)' do
-        expect(push_command).to receive(:call).once.with('origin', 'main').and_return(push_result)
+        expect(push_command).to receive(:call).once.with('origin', 'main',
+                                                         chdir: remote_directory).and_return(push_result)
         described_instance.push('origin', 'main', false)
       end
     end
@@ -522,7 +538,7 @@ RSpec.describe Git::Repository::RemoteOperations do
     context 'with force: true' do
       it 'forwards :force to the Push command' do
         expect(push_command)
-          .to receive(:call).with('origin', 'main', force: true).and_return(push_result)
+          .to receive(:call).with('origin', 'main', force: true, chdir: remote_directory).and_return(push_result)
         described_instance.push('origin', 'main', force: true)
       end
     end
@@ -532,7 +548,7 @@ RSpec.describe Git::Repository::RemoteOperations do
     context 'with f: true (alias for :force)' do
       it 'forwards :f to the Push command' do
         expect(push_command)
-          .to receive(:call).with('origin', 'main', f: true).and_return(push_result)
+          .to receive(:call).with('origin', 'main', f: true, chdir: remote_directory).and_return(push_result)
         described_instance.push('origin', 'main', f: true)
       end
     end
@@ -542,7 +558,7 @@ RSpec.describe Git::Repository::RemoteOperations do
     context 'with delete: true' do
       it 'forwards :delete to the Push command' do
         expect(push_command)
-          .to receive(:call).with('origin', 'main', delete: true).and_return(push_result)
+          .to receive(:call).with('origin', 'main', delete: true, chdir: remote_directory).and_return(push_result)
         described_instance.push('origin', 'main', delete: true)
       end
     end
@@ -552,7 +568,7 @@ RSpec.describe Git::Repository::RemoteOperations do
     context 'with a single :push_option value' do
       it 'forwards :push_option to the Push command' do
         expect(push_command)
-          .to receive(:call).with('origin', push_option: 'ci.skip').and_return(push_result)
+          .to receive(:call).with('origin', push_option: 'ci.skip', chdir: remote_directory).and_return(push_result)
         described_instance.push('origin', push_option: 'ci.skip')
       end
     end
@@ -560,7 +576,7 @@ RSpec.describe Git::Repository::RemoteOperations do
     context 'with an Array :push_option value' do
       it 'forwards the full Array to the Push command' do
         expect(push_command)
-          .to receive(:call).with('origin', push_option: %w[foo bar]).and_return(push_result)
+          .to receive(:call).with('origin', push_option: %w[foo bar], chdir: remote_directory).and_return(push_result)
         described_instance.push('origin', push_option: %w[foo bar])
       end
     end
@@ -644,7 +660,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'forwards :fetch to the command' do
         expect(remote_add_command)
-          .to receive(:call).with('upstream', 'https://example.com/repo.git', fetch: true)
+          .to receive(:call).with('upstream', 'https://example.com/repo.git', fetch: true, chdir: remote_directory)
           .and_return(remote_add_result)
         result
       end
@@ -670,7 +686,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'normalizes :with_fetch to :fetch before calling the command' do
         expect(remote_add_command)
-          .to receive(:call).with('upstream', 'https://example.com/repo.git', fetch: true)
+          .to receive(:call).with('upstream', 'https://example.com/repo.git', fetch: true, chdir: remote_directory)
           .and_return(remote_add_result)
         result
       end
@@ -992,7 +1008,7 @@ RSpec.describe Git::Repository::RemoteOperations do
       end
 
       it "passes '.' as the repository when location is nil" do
-        expect(ls_remote_command).to receive(:call).with('.').and_return(ls_remote_result)
+        expect(ls_remote_command).to receive(:call).with('.', chdir: remote_directory).and_return(ls_remote_result)
         result
       end
 
@@ -1008,8 +1024,20 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'passes the location as the repository argument' do
         expect(ls_remote_command)
-          .to receive(:call).with('origin').and_return(ls_remote_result)
+          .to receive(:call).with('origin', chdir: remote_directory).and_return(ls_remote_result)
         result
+      end
+    end
+
+    context 'with a bare repository' do
+      let(:execution_context) do
+        instance_double(Git::ExecutionContext::Repository, git_work_dir: nil, git_dir: '/path/to/bare.git')
+      end
+
+      it 'starts Git in the repository directory' do
+        expect(ls_remote_command).to receive(:call).with('origin',
+                                                         chdir: '/path/to/bare.git').and_return(ls_remote_result)
+        described_instance.ls_remote('origin')
       end
     end
 
@@ -1024,7 +1052,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'forwards opts as keyword arguments to the command' do
         expect(ls_remote_command)
-          .to receive(:call).with('origin', tags: true).and_return(ls_remote_result)
+          .to receive(:call).with('origin', tags: true, chdir: remote_directory).and_return(ls_remote_result)
         result
       end
     end
@@ -1034,7 +1062,7 @@ RSpec.describe Git::Repository::RemoteOperations do
 
       it 'forwards :heads to the command' do
         expect(ls_remote_command)
-          .to receive(:call).with('origin', heads: true).and_return(ls_remote_result)
+          .to receive(:call).with('origin', heads: true, chdir: remote_directory).and_return(ls_remote_result)
         result
       end
     end
