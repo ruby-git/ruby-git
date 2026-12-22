@@ -19,6 +19,25 @@ RSpec.describe ExternalTool do
       end
     end
 
+    context 'when the tool writes to standard output' do
+      let(:tool) { RbConfig.ruby }
+      let(:args) { ['-e', 'puts "tool output"'] }
+
+      it 'passes the output through' do
+        expect { run }.to output("tool output\n").to_stdout_from_any_process
+      end
+
+      context 'when quiet is true' do
+        subject(:run) do
+          described_class.run([tool, *args], task: 'probe:tool', install_hint: install_hint, quiet: true)
+        end
+
+        it 'discards the output' do
+          expect { run }.not_to output.to_stdout_from_any_process
+        end
+      end
+    end
+
     context 'when the tool runs and fails' do
       let(:tool) { RbConfig.ruby }
       let(:args) { ['-e', 'exit 1'] }

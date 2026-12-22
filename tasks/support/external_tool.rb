@@ -14,17 +14,19 @@ module ExternalTool
   # @param command [Array<String>] the tool followed by its arguments
   # @param task [String] the rake task name named in the abort messages
   # @param install_hint [String] how to install the tool, printed when it cannot start
+  # @param quiet [Boolean] true to discard the tool's standard output
   #
   # @return [true] when the tool exits successfully
   #
-  def run(command, task:, install_hint:)
+  def run(command, task:, install_hint:, quiet: false)
     tool = command.first
+    options = quiet ? { out: File::NULL } : {}
     # With `exception: true`, `system` raises Errno::ENOENT when it cannot find the tool
     # and RuntimeError when the tool runs and fails, so no separate probe for the tool
     # is needed. ENOENT also covers a tool on PATH whose interpreter is missing (a
     # broken shim), so the message reports the error rather than asserting the tool is
     # absent. Any other failure to start the tool propagates with its own error.
-    system(*command, exception: true)
+    system(*command, exception: true, **options)
   rescue Errno::ENOENT => e
     abort <<~MESSAGE
       Could not start #{tool} (#{e.message}), and `rake #{task}` requires it.
