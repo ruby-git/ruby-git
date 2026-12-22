@@ -659,6 +659,158 @@ RSpec.describe Git::PathResolver do
     end
   end
 
+  describe '.absolute_path' do
+    subject(:absolute) { described_class.absolute_path(path, 'Failed to resolve the patch file') }
+
+    let(:path) { 'fix.patch' }
+
+    context 'when the platform is not Windows' do
+      before do
+        allow(Gem).to receive(:win_platform?).and_return(false)
+        allow(Dir).to receive(:pwd).and_return('/work')
+      end
+
+      context 'with a relative path' do
+        it 'joins the path to the process working directory' do
+          expect(absolute).to eq('/work/fix.patch')
+        end
+      end
+
+      context 'with an absolute path' do
+        let(:path) { '/a/link/../fix.patch/' }
+
+        it 'returns the path as given' do
+          expect(absolute).to eq('/a/link/../fix.patch/')
+        end
+      end
+
+      context 'with a ~-prefixed path' do
+        let(:path) { '~/fix.patch' }
+
+        it 'does not expand ~' do
+          expect(absolute).to eq('/work/~/fix.patch')
+        end
+      end
+
+      context 'with a .. in the path' do
+        let(:path) { 'link/../fix.patch' }
+
+        it 'leaves the .. for the operating system to apply' do
+          expect(absolute).to eq('/work/link/../fix.patch')
+        end
+      end
+
+      context 'with a backslash in the path' do
+        let(:path) { 'patches\\fix.patch' }
+
+        it 'keeps the backslash, which is an ordinary character in a filename' do
+          expect(absolute).to eq('/work/patches\\fix.patch')
+        end
+      end
+
+      context 'with a trailing separator' do
+        let(:path) { 'patches/' }
+
+        it 'keeps the separator' do
+          expect(absolute).to eq('/work/patches/')
+        end
+      end
+
+      context 'with a Pathname' do
+        let(:path) { Pathname.new('fix.patch') }
+
+        it 'joins the path to the process working directory' do
+          expect(absolute).to eq('/work/fix.patch')
+        end
+      end
+
+      context 'when the path and the process working directory are not ASCII' do
+        let(:path) { "\u00e9.patch" }
+
+        before { allow(Dir).to receive(:pwd).and_return("/caf\u00e9") }
+
+        it 'joins the path to the process working directory' do
+          expect(absolute).to eq("/caf\u00e9/\u00e9.patch")
+        end
+      end
+
+      context 'when the process working directory is the root directory' do
+        let(:path) { 'fix.patch' }
+
+        before { allow(Dir).to receive(:pwd).and_return('/') }
+
+        it 'adds one separator' do
+          expect(absolute).to eq('/fix.patch')
+        end
+      end
+
+      context 'with a path whose encoding is incompatible with that of the working directory' do
+        let(:path) { "\u8868.patch".encode(Encoding::Windows_31J) }
+
+        before { allow(Dir).to receive(:pwd).and_return("/caf\u00e9") }
+
+        it 'joins the bytes of both and keeps the encoding of the path' do
+          expect(absolute).to have_attributes(
+            b: "/caf\u00e9/".b + path.b, encoding: Encoding::Windows_31J
+          )
+        end
+      end
+
+      context 'when the process working directory has been removed' do
+        before { allow(Dir).to receive(:pwd).and_raise(Errno::ENOENT, 'getcwd') }
+
+        it 'raises Git::Error with the given message and the system error as cause' do
+          expect { absolute }.to raise_error(Git::Error, /Failed to resolve the patch file/) do |error|
+            expect(error.cause).to be_a(Errno::ENOENT)
+          end
+        end
+      end
+    end
+
+    context 'when the platform is Windows' do
+      before do
+        allow(Gem).to receive(:win_platform?).and_return(true)
+        allow(File).to receive(:absolute_path).with("\u8868.patch").and_return("C:/work/\u8868.patch")
+      end
+
+      context 'with a UTF-8 path' do
+        let(:path) { "\u8868.patch" }
+
+        it 'returns the absolute path' do
+          expect(absolute).to eq("C:/work/\u8868.patch")
+        end
+      end
+
+      context 'with a path in another encoding' do
+        let(:path) { "\u8868.patch".encode(Encoding::Windows_31J) }
+
+        it 'converts the path to UTF-8 before making it absolute' do
+          expect(absolute).to eq("C:/work/\u8868.patch")
+        end
+      end
+
+      context 'with a binary path' do
+        let(:path) { "\u8868.patch".b.freeze }
+
+        it 'reads the bytes as UTF-8 before making the path absolute' do
+          expect(absolute).to eq("C:/work/\u8868.patch")
+        end
+      end
+
+      context 'with a path that cannot be converted to UTF-8' do
+        let(:path) { "\x81.patch".dup.force_encoding(Encoding::Windows_31J) }
+
+        let(:error_pattern) { /\AFailed to resolve the patch file \(.*\.patch"\): / }
+
+        it 'raises ArgumentError with the given message and the encoding error as cause' do
+          expect { absolute }.to raise_error(ArgumentError, error_pattern) do |error|
+            expect(error.cause).to be_a(EncodingError)
+          end
+        end
+      end
+    end
+  end
+
   describe '.resolve_path' do
     subject(:resolved) { described_class.resolve_path(path, base) }
 

@@ -1,5 +1,8 @@
 # A leading `~` is expanded only in a path a `Git::Repository` is bound to
 
+Issue 1959, which this record leaves open for `apply` and `apply_mail`, is decided in
+[ADR-0013](0013-a-relative-path-to-an-external-file-is-relative-to-the-process-working-directory-at-the-time-of-the-call.md)
+
 ruby-git expands `~` only in a path a `Git::Repository` is bound to: the paths given to
 `Git.open`, `Git.bare`, `Git.init`, and `Git.clone` to say where that repository lives
 ([ADR-0010](0010-a-repository-locating-path-means-what-it-would-mean-at-a-shell-prompt.md)),

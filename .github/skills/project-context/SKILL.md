@@ -363,6 +363,12 @@ Converting errors from outside the gem:
   be followed. Expand them with `Git::PathResolver.expand_path` or
   `Git::PathResolver.resolve_path`, never a bare `File.expand_path`
   ([ADR-0012](../../../docs/adr/0012-a-dot-dot-directly-after-a-symlink-follows-the-link.md))
+- An external file is a file or directory whose path the caller passes to a ruby-git
+  method, for git to read or write, such as a patch or a message file. A relative path
+  to one is relative to the process working directory. Git may run in another directory
+  or move to one, so a repository method always makes the path absolute with
+  `Git::PathResolver.absolute_path`, never with `expand_path`
+  ([ADR-0013](../../../docs/adr/0013-a-relative-path-to-an-external-file-is-relative-to-the-process-working-directory-at-the-time-of-the-call.md))
 - Paths stored as `Pathname` objects on `Git::Repository`
 - `Git::EscapedPath` for paths with special characters
 - Handle Windows path separators; test with Unicode filenames
