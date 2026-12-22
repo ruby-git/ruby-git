@@ -122,9 +122,10 @@ jobs:
         timeout-minutes: 5
 
       # pyflakes is off because no workflow here has a Python step. `rake lint:actions`
-      # passes the same option.
+      # passes the same option. Naming shellcheck makes arbitre fail when the runner does
+      # not have it. By default arbitre skips the shell in `run:` steps and still passes.
       - name: Lint GitHub Actions Workflows
-        run: arbitre --pyflakes ''
+        run: arbitre --pyflakes '' --shellcheck shellcheck
         timeout-minutes: 5
 
   # Ensure that local links in markdown docs are valid.
