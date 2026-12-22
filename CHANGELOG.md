@@ -5,6 +5,14 @@
 
 # Change Log
 
+## [6.1.2](https://github.com/ruby-git/ruby-git/compare/v6.1.1...v6.1.2) (2026-12-22)
+
+
+### Other Changes
+
+* Fail the workflow lint when the runner has no shellcheck ([9569733](https://github.com/ruby-git/ruby-git/commit/9569733280b1dc6795add02192aaf8dac0083228))
+* Lint the workflows with arbitre instead of actionlint ([1e6b5da](https://github.com/ruby-git/ruby-git/commit/1e6b5da40ac5a1e82add30b2db24f25b90042d1b)), refs [#2024](https://github.com/ruby-git/ruby-git/issues/2024)
+
 ## [6.1.1](https://github.com/ruby-git/ruby-git/compare/v6.1.0...v6.1.1) (2026-12-15)
 
 
