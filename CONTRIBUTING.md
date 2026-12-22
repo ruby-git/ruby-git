@@ -97,7 +97,8 @@ prerequisite is missing.
 | Bundler | Any 2.x or 4.x | Install with `gem install bundler`. |
 | git | `>= 2.43.0` (matches `git.gemspec` `requirements`) | Older git versions are not supported and the test suite will not pass against them. |
 | Node.js / npm | Optional | Required only to install the local Conventional Commit `commit-msg` hook (Husky + commitlint). If npm is missing, `bin/setup` will warn and continue. CI will still validate commit messages. |
-| [actionlint](https://github.com/rhysd/actionlint) | Optional | Required only to run the GitHub Actions workflow lint locally (`rake lint:actions`), which is not part of the default task. `bin/setup` does not check for it. CI runs the same lint on every pull request. Install with `brew install actionlint` (macOS), `pacman -S actionlint` (Arch), `winget install actionlint` (Windows), `go install github.com/rhysd/actionlint/cmd/actionlint@latest` (any platform with Go), or see the [install docs](https://github.com/rhysd/actionlint/blob/main/docs/install.md). See [Verify the toolchain](#verify-the-toolchain) for the differences between a local run and CI. |
+| [arbitre](https://github.com/jdx/arbitre) | Optional | Required only to run the GitHub Actions workflow lint locally (`rake lint:actions`), which is not part of the default task. `bin/setup` does not check for it. CI runs the same lint on every pull request. Install with `brew tap jdx/arbitre https://github.com/jdx/arbitre` then `brew install --cask jdx/arbitre/arbitre` (macOS), `pipx install arbitre` or `uv tool install arbitre` (any platform with Python), `mise use -g github:jdx/arbitre` (any platform with mise), or see the [install docs](https://arbitre.jdx.dev/install). See [Verify the toolchain](#verify-the-toolchain) for the differences between a local run and CI. |
+| [shellcheck](https://www.shellcheck.net) | Optional | Required only to run `rake lint:actions`, where arbitre uses it to lint the shell in `run:` steps. `bin/setup` does not check for it. Install with `brew install shellcheck` (macOS), `apt install shellcheck` (Debian, Ubuntu), `winget install koalaman.shellcheck` (Windows), or see the [install docs](https://github.com/koalaman/shellcheck#installing). |
 | [lychee](https://lychee.cli.rs) | `>= 0.24.0` | Runs the markdown link check (`rake markdown:links`), which is part of the default task. The floor comes from [`.lychee.toml`](.lychee.toml): older releases cannot parse the enum form of `include_fragments`. Install with `brew install lychee` (macOS), `snap install lychee` (Ubuntu), `pacman -S lychee` (Arch), `winget install --id lycheeverse.lychee` (Windows), or see the [install docs](https://github.com/lycheeverse/lychee#installation). |
 
 #### A note for Windows contributors
@@ -160,14 +161,12 @@ looks fine locally and fails in CI. [`tasks/markdown.rake`](tasks/markdown.rake)
 this and the other differences. CI remains the authoritative link check.
 
 The GitHub Actions workflows are linted with
-[actionlint](https://github.com/rhysd/actionlint) by the Workflow Lint CI job. The
-check is not part of the default task and `bin/setup` does not look for it. To run it
-locally before pushing a workflow change, install actionlint (`brew install actionlint`,
-or see its [install docs](https://github.com/rhysd/actionlint/blob/main/docs/install.md))
-and run `bundle exec rake lint:actions`. CI runs the newest actionlint release with
-the runner's shellcheck, so a local run can disagree with the job when the versions
-differ, and a local run without shellcheck on PATH skips the checks CI applies to the
-shell in `run:` steps.
+[arbitre](https://github.com/jdx/arbitre) by the Workflow Lint CI job. The check is
+not part of the default task and `bin/setup` does not look for its tools. To run it
+locally before pushing a workflow change, install arbitre and shellcheck (see
+[the prerequisites](#prerequisites)) and run `bundle exec rake lint:actions`. CI runs
+the newest arbitre release with the runner's shellcheck, so a local run can disagree
+with the job when the versions differ.
 
 ### Contributor validation policy
 

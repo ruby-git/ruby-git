@@ -87,13 +87,14 @@ jobs:
         run: bundle exec rake test:gem_docs
         timeout-minutes: 15
 
-  # Lint the workflow files with actionlint. Run the same check locally with:
+  # Lint the workflow files with arbitre, configured in .github/arbitre.yaml. Run the
+  # same check locally with:
   #
   #     rake lint:actions
   #
   # This is its own job rather than a step in Lint and Docs so that it needs no Ruby
   # setup and reports even when RuboCop or YARD fails. The runner has shellcheck, which
-  # actionlint uses to lint the shell in `run:` steps.
+  # arbitre uses to lint the shell in `run:` steps.
   workflow-lint:
     name: Workflow Lint
 
@@ -110,18 +111,20 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v6
 
-      # The action downloads the newest actionlint release, which is its default. There
-      # is no config file here that a release could outgrow, so the only cost of
-      # tracking the newest release is that a release which adds a check can fail this
-      # job until the workflow it flagged is fixed. That is cheaper than a pinned
-      # checker that silently ages. To unblock an unrelated PR, pin an exact release
-      # with the `version` input and open an issue to unpin. The action does not verify
-      # the download against the release's checksums. pyflakes is off because no
-      # workflow here has a Python step.
+      # arbitre is installed with pipx, which the runner has. The project's own action,
+      # jdx/arbitre, is not used because each of its tags installs one fixed release. No
+      # version is named, which installs the newest release, so a release that adds a
+      # check can fail this job until the workflow it flagged is fixed. That is cheaper
+      # than a pinned checker that silently ages. To unblock an unrelated PR, name the
+      # last good version here (arbitre==<version>) and open an issue to unpin.
+      - name: Install arbitre
+        run: pipx install arbitre
+        timeout-minutes: 5
+
+      # pyflakes is off because no workflow here has a Python step. `rake lint:actions`
+      # passes the same option.
       - name: Lint GitHub Actions Workflows
-        uses: raven-actions/actionlint@v2
-        with:
-          pyflakes: false
+        run: arbitre --pyflakes ''
         timeout-minutes: 5
 
   # Ensure that local links in markdown docs are valid.
