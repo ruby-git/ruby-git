@@ -4,6 +4,15 @@ This document covers breaking changes and migration steps when upgrading the
 `git` gem to a new major version. Each section describes what changed and how
 to update your code when upgrading from the preceding major version.
 
+A security release can also change behavior within a major version.
+[Behavior changes in security releases](#behavior-changes-in-security-releases) lists
+those changes.
+
+- [Behavior changes in security releases](#behavior-changes-in-security-releases)
+  - [v6.1.2 and v5.7.4](#v612-and-v574)
+    - [Option-like operands raise for every value type](#option-like-operands-raise-for-every-value-type)
+    - [An Array `grep` pattern accepts only pattern expression arguments](#an-array-grep-pattern-accepts-only-pattern-expression-arguments)
+    - [An empty `grep` pattern matches every line](#an-empty-grep-pattern-matches-every-line)
 - [Upgrading to v6.0.0](#upgrading-to-v600)
 - [Upgrading to v5.x](#upgrading-to-v5x)
   - [Overview](#overview)
@@ -37,6 +46,53 @@ to update your code when upgrading from the preceding major version.
     - [`Git::Object::Commit#set_commit` deprecated](#gitobjectcommitset_commit-deprecated)
     - [`Git.export` `:remote` option deprecated](#gitexport-remote-option-deprecated)
     - [Context helper blocks that declare no parameter deprecated](#context-helper-blocks-that-declare-no-parameter-deprecated)
+
+## Behavior changes in security releases
+
+### v6.1.2 and v5.7.4
+
+These releases fix
+[GHSA-5w4v-jcx7-2pqr](https://github.com/ruby-git/ruby-git/security/advisories/GHSA-5w4v-jcx7-2pqr).
+The fix makes two kinds of call raise `ArgumentError` and changes the result of a
+third.
+
+#### Option-like operands raise for every value type
+
+The gem already raised `ArgumentError` for a String operand that starts with `-`. A
+`Pathname`, a `Symbol`, and a negative Integer now raise as well.
+
+```ruby
+repo.show(Pathname.new('-notes.txt'))  # before: git received -notes.txt as an option
+                                       # now: raises ArgumentError
+```
+
+#### An Array `grep` pattern accepts only pattern expression arguments
+
+An Array pattern may contain `-e` followed by a pattern, `--and`, `--or`, `--not`,
+`(`, and `)`. Every pattern needs `-e` before it. An Array that contains any other
+element, contains `nil`, ends with `-e`, or has no `-e` raises `ArgumentError`.
+
+```ruby
+repo.grep(['foo'])              # before: searched for foo; now: raises ArgumentError
+repo.grep(['-e', 'foo'])        # works before and after
+
+repo.grep(['-F', '-e', 'a.b'])  # before: fixed-string search; now: raises ArgumentError
+```
+
+In v6.1.2 and v5.7.4, `Git::Repository#grep` takes `ignore_case`, `invert_match`,
+`extended_regexp`, and `perl_regexp` as keyword options. The method's documentation
+lists the options your version accepts. If your code passed a `git grep` option in an
+Array pattern and your version does not accept that option as a keyword,
+[open an issue](https://github.com/ruby-git/ruby-git/issues/new) that names the
+option.
+
+#### An empty `grep` pattern matches every line
+
+`repo.grep('')` now sends an empty pattern to git, which matches every line. Earlier
+releases dropped the empty pattern, and git searched for the text of the next
+argument, usually `HEAD`.
+
+---
 
 ## Upgrading to v6.0.0
 
