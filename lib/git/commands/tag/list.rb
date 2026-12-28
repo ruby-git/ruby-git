@@ -34,6 +34,10 @@ module Git
       # @api private
       #
       class List < Git::Commands::Base
+        # Options that take the next argument as their commit when given as a flag
+        COMMIT_FILTERS = %i[contains no_contains merged no_merged points_at].freeze
+        private_constant :COMMIT_FILTERS
+
         arguments do
           literal 'tag'
           literal '--list'
@@ -62,7 +66,7 @@ module Git
           operand :pattern, repeatable: true
         end
 
-        # @!method call(*pattern, **options)
+        # @overload call(*pattern, **options)
         #
         #   Execute the `git tag --list` command
         #
@@ -140,6 +144,27 @@ module Git
         #
         #   @api public
         #
+        def call(*pattern, **)
+          return super if pattern.empty?
+
+          super(*pattern, **with_explicit_head({ ** }))
+        end
+
+        private
+
+        # Spells out the `HEAD` default of each commit filter given as `true`
+        #
+        # Git reads the argument after a bare filter flag as its commit. With
+        # patterns, that argument is the `--` in front of them, which would leave
+        # the patterns without a separator.
+        #
+        # @param given [Hash] the options passed to {#call}
+        #
+        # @return [Hash] the options with `'HEAD'` for each filter that is `true`
+        #
+        def with_explicit_head(given)
+          given.to_h { |name, value| [name, value == true && COMMIT_FILTERS.include?(name) ? 'HEAD' : value] }
+        end
       end
     end
   end

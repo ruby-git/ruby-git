@@ -20,6 +20,28 @@ RSpec.describe Git::Commands::Branch::List, :integration do
         expect(result).to be_a(Git::CommandLine::Result)
         expect(result.stdout).not_to be_empty
       end
+
+      it 'uses HEAD for a commit filter given as true with a pattern' do
+        write_file('file.txt')
+        repo.add('file.txt')
+        repo.commit('Initial commit')
+        repo.branch_new('feature')
+
+        result = command.call('feature', contains: true, format: '%(refname:short)')
+
+        expect(result.stdout).to eq('feature')
+      end
+
+      it 'does not pass a pattern as an option when a branch is named --' do
+        write_file('file.txt')
+        repo.add('file.txt')
+        repo.commit('Initial commit')
+        execution_context.command_capturing('update-ref', 'refs/heads/--', 'HEAD')
+
+        result = command.call('--format=INJECTED', contains: true)
+
+        expect(result.stdout).to be_empty
+      end
     end
 
     context 'when the command fails' do

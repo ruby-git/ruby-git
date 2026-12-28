@@ -233,6 +233,20 @@ RSpec.describe Git::Commands::Branch::List do
         expect_command_capturing(*expected_args('--all', '--', 'feature/*')).and_return(command_result(''))
         command.call('feature/*', all: true)
       end
+
+      { merged: '--merged', no_merged: '--no-merged',
+        contains: '--contains', no_contains: '--no-contains' }.each do |option, flag|
+        it "passes HEAD to #{flag} when :#{option} is true, so git does not read -- as its commit" do
+          expect_command_capturing(*expected_args(flag, 'HEAD', '--', 'feature/*')).and_return(command_result(''))
+          command.call('feature/*', option => true)
+        end
+      end
+
+      it 'leaves other flags as they are' do
+        expect_command_capturing(*expected_args('--color', '--contains', 'abc123', '--', 'feature/*'))
+          .and_return(command_result(''))
+        command.call('feature/*', color: true, contains: 'abc123')
+      end
     end
 
     context 'input validation' do

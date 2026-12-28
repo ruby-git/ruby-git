@@ -294,6 +294,15 @@ RSpec.describe Git::Commands::Tag::List do
 
         expect(result).to be_a(Git::CommandLine::Result)
       end
+
+      { contains: '--contains', no_contains: '--no-contains', merged: '--merged',
+        no_merged: '--no-merged', points_at: '--points-at' }.each do |option, flag|
+        it "passes HEAD to #{flag} when :#{option} is true, so git does not read -- as its commit" do
+          expect_command_capturing('tag', '--list', flag, 'HEAD', '--', 'v*').and_return(command_result)
+
+          command.call('v*', option => true)
+        end
+      end
     end
   end
 end
