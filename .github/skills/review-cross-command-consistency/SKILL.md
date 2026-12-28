@@ -115,7 +115,9 @@ only as a supplemental check.
 ### 6. Integration spec consistency
 
 - [ ] success/failure grouping uses same structure
-- [ ] no output-format assertions (smoke + error handling only)
+- [ ] examples cover only what the
+  [Command Test Conventions](../command-test-conventions/SKILL.md#integration-tests)
+  list allows, with no output-format assertions
 
 ### 7. Migration process consistency
 
