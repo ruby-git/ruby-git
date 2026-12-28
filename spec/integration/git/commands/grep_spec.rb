@@ -34,5 +34,14 @@ RSpec.describe Git::Commands::Grep, :integration do
         expect(result.stdout).to be_empty
       end
     end
+
+    context 'with an Array pattern that combines two patterns with --and' do
+      it 'selects only the lines that match both patterns' do
+        result = command.call('HEAD', pattern: ['-e', 'foo', '--and', '-e', 'bar'])
+
+        expect(result.stdout).to include('foo bar')
+        expect(result.stdout).not_to include('foo baz')
+      end
+    end
   end
 end

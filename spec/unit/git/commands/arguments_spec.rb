@@ -1585,6 +1585,42 @@ RSpec.describe Git::Commands::Arguments do
       end
     end
 
+    context 'with a custom option given an empty value' do
+      it 'does not call the builder by default' do
+        args = described_class.define do
+          custom_option(:pattern) { |v| ['-e', v] }
+        end
+
+        expect(args.bind(pattern: '').to_ary).to eq([])
+      end
+
+      it 'calls the builder when allow_empty is true' do
+        args = described_class.define do
+          custom_option(:pattern, allow_empty: true) { |v| ['-e', v] }
+        end
+
+        expect(args.bind(pattern: '').to_ary).to eq(['-e', ''])
+      end
+    end
+
+    context 'with a custom option given an empty Array' do
+      it 'does not call the builder by default' do
+        args = described_class.define do
+          custom_option(:pattern) { |v| ['--count', v.size.to_s] }
+        end
+
+        expect(args.bind(pattern: []).to_ary).to eq([])
+      end
+
+      it 'calls the builder when allow_empty is true' do
+        args = described_class.define do
+          custom_option(:pattern, allow_empty: true) { |v| ['--count', v.size.to_s] }
+        end
+
+        expect(args.bind(pattern: []).to_ary).to eq(['--count', '0'])
+      end
+    end
+
     context 'with custom options with no builder block' do
       let(:args) do
         described_class.define do

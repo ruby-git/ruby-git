@@ -27,6 +27,76 @@ module Git
     # @api private
     #
     class Grep < Git::Commands::Base
+      # The arguments git grep uses to build a pattern expression
+      #
+      # These and the pattern that follows each `-e` are the only elements an
+      # Array `:pattern` may contain. Any other element would let a caller's
+      # pattern add an option to git grep, or be read as a tree-ish or a path.
+      PATTERN_EXPRESSION_TOKENS = %w[-e --and --or --not ( )].freeze
+      private_constant :PATTERN_EXPRESSION_TOKENS
+
+      # Convert an Array `:pattern` to the arguments git grep receives
+      #
+      # Every element must be a pattern expression token or the pattern that
+      # follows `-e`. A final `-e` is rejected because git would take the next
+      # argument, the `--` that protects the pathspecs, as its pattern. An Array
+      # with no `-e` is rejected because git would take its pattern from the
+      # arguments that follow.
+      #
+      # @param elements [Array] the elements of the Array pattern
+      #
+      # @return [Array<String>] the elements as Strings, which is the text that
+      #   was validated
+      #
+      # @raise [ArgumentError] if an element is nil, if an element is neither a
+      #   pattern expression token nor the pattern after `-e`, if the Array ends
+      #   with `-e`, or if the Array has no `-e`
+      #
+      # @api private
+      def self.pattern_expression_arguments(elements)
+        raise ArgumentError, ':pattern must not contain nil' if elements.any?(&:nil?)
+
+        texts = elements.map(&:to_s)
+        invalid, ends_with_e = scan_pattern_expression(texts)
+        raise ArgumentError, invalid_pattern_elements_message(invalid) unless invalid.empty?
+        raise ArgumentError, ':pattern ends with -e, which needs a pattern after it' if ends_with_e
+        raise ArgumentError, ':pattern must contain at least one -e followed by a pattern' unless texts.include?('-e')
+
+        texts
+      end
+
+      # Walk the elements of an Array `:pattern` in the order git reads them
+      #
+      # @param texts [Array<String>] the elements as Strings
+      #
+      # @return [Array(Array<String>, Boolean)] the elements that are neither a
+      #   pattern expression token nor the pattern after `-e`, and whether the
+      #   last element is a `-e` with no pattern after it
+      #
+      # @api private
+      def self.scan_pattern_expression(texts)
+        expects_pattern = false
+        invalid = texts.reject do |text|
+          allowed = expects_pattern || PATTERN_EXPRESSION_TOKENS.include?(text)
+          expects_pattern = !expects_pattern && text == '-e'
+          allowed
+        end
+        [invalid, expects_pattern]
+      end
+      private_class_method :scan_pattern_expression
+
+      # Build the error message for Array `:pattern` elements that are not allowed
+      #
+      # @param invalid [Array<String>] the rejected elements
+      #
+      # @return [String] the error message
+      #
+      # @api private
+      def self.invalid_pattern_elements_message(invalid)
+        ":pattern contains values that are not pattern expression arguments: #{invalid.map { |v| "'#{v}'" }.join(', ')}"
+      end
+      private_class_method :invalid_pattern_elements_message
+
       arguments do
         literal 'grep'
 
@@ -86,12 +156,16 @@ module Git
         # Pattern input
         value_option :f, repeatable: true
 
-        # Accepts a String (simple pattern) or an Array (raw CLI args passthrough
-        # for compound boolean expressions like ['-e', 'foo', '--and', '-e', 'bar']).
-        custom_option :pattern, required: true, allow_nil: false do |value|
+        # Accepts a String (simple pattern) or an Array of pattern expression
+        # arguments for compound boolean expressions like
+        # ['-e', 'foo', '--and', '-e', 'bar']. An Array may hold nothing else.
+        # allow_empty is set so an empty Array reaches the check below and an empty
+        # String is emitted after -e. A skipped pattern would leave git to take its
+        # pattern from the next argument.
+        custom_option :pattern, required: true, allow_nil: false, allow_empty: true do |value|
           case value
           when String then ['-e', value]
-          when Array then value
+          when Array then Grep.pattern_expression_arguments(value)
           else raise ArgumentError, ":pattern must be a String or Array, got #{value.class}"
           end
         end
@@ -286,8 +360,11 @@ module Git
       #       pattern (required; must not be nil)
       #
       #       Pass a String for a simple pattern (emitted as `-e <pattern>`).
-      #       Pass an Array of raw CLI arguments for compound boolean
-      #       expressions (e.g. `['-e', 'foo', '--and', '-e', 'bar']`).
+      #       Pass an Array of pattern expression arguments for compound boolean
+      #       expressions (e.g. `['-e', 'foo', '--and', '-e', 'bar']`). An Array
+      #       may contain only `-e` followed by a pattern, `--and`, `--or`, `--not`,
+      #       `(` and `)`. It must contain at least one `-e` and may not end with
+      #       `-e`. The pattern after `-e` may start with `-`.
       #
       #     @option options [Boolean, nil] :recurse_submodules (nil) recursively search
       #       in each active, checked-out submodule
@@ -323,6 +400,9 @@ module Git
       #       lines were selected (not an error).
       #
       #     @raise [ArgumentError] if `:pattern` is missing or nil
+      #
+      #     @raise [ArgumentError] if an Array `:pattern` contains nil or anything
+      #       other than pattern expression arguments, has no `-e`, or ends with `-e`
       #
       #     @raise [ArgumentError] if unsupported options are provided
       #

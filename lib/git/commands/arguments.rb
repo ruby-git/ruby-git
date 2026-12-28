@@ -261,8 +261,10 @@ module Git
     # - **as:** - Override the CLI argument(s) derived from the option name
     #   Can be a String or an Array. Default is nil (derives from name).
     #
-    # - **allow_empty:** - ({#value_option} only) When true, output the option
-    #   even if the value is an empty string. Default is false (empty strings skipped).
+    # - **allow_empty:** - ({#value_option} and {#custom_option} only) When true,
+    #   output the option even if the value is empty. Default is false (empty values
+    #   skipped). For {#custom_option}, an empty value is any value that responds
+    #   to `empty?` with true, such as an empty String or Array.
     #
     # - **repeatable:** - ({#value_option}, {#flag_or_value_option}, and {#operand}
     #   only) Output an option or operand for each array element. Default is false.
@@ -1204,6 +1206,10 @@ module Git
       # @param allow_nil [Boolean] whether nil is allowed when required is true. Defaults to true.
       #   When false with required: true, raises ArgumentError if value is nil.
       #
+      # @param allow_empty [Boolean] whether the block is called for an empty value: one
+      #   that responds to `empty?` with true, such as an empty String or Array. Defaults
+      #   to false, which emits nothing for an empty value.
+      #
       # @return [void]
       #
       # @raise [ArgumentError] if defined after an `end_of_options` or `literal '--'` boundary
@@ -1215,8 +1221,9 @@ module Git
       # @yieldreturn [String, Array<String>, nil] the CLI argument(s) to emit;
       #   nil or an empty array emits nothing
       #
-      def custom_option(names, required: false, allow_nil: true, &block)
-        register_option(names, type: :custom, builder: block, required: required, allow_nil: allow_nil)
+      def custom_option(names, required: false, allow_nil: true, allow_empty: false, &block)
+        register_option(names, type: :custom, builder: block, required: required, allow_nil: allow_nil,
+                               allow_empty: allow_empty)
       end
 
       # Define an execution option (not included in CLI output, forwarded to command execution)
