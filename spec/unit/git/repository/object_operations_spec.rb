@@ -1297,6 +1297,39 @@ RSpec.describe Git::Repository::ObjectOperations do
       end
     end
 
+    context 'with an Array pattern' do
+      subject(:result) { described_instance.grep(pattern) }
+
+      let(:pattern) { ['-e', 'foo', '--and', '-e', 'bar'] }
+
+      it 'forwards the Array to the command unchanged' do
+        expect(grep_command).to receive(:call)
+          .with('HEAD', pattern: pattern, no_color: true, line_number: true, null: true)
+          .and_return(command_result(''))
+        result
+      end
+    end
+
+    context 'when the command rejects the pattern' do
+      subject(:result) { described_instance.grep(['--no-index', '-e', 'foo']) }
+
+      it 'raises the ArgumentError from the command' do
+        allow(grep_command).to receive(:call).and_raise(ArgumentError, ':pattern is not allowed')
+        expect { result }.to raise_error(ArgumentError, ':pattern is not allowed')
+      end
+    end
+
+    context 'with an empty Array for :object' do
+      subject(:result) { described_instance.grep('TODO', nil, object: []) }
+
+      it 'passes no tree-ish to the command' do
+        expect(grep_command).to receive(:call)
+          .with([], pattern: 'TODO', no_color: true, line_number: true, null: true)
+          .and_return(command_result(''))
+        result
+      end
+    end
+
     context 'with :extended_regexp option' do
       subject(:result) { described_instance.grep('foo|bar', nil, extended_regexp: true) }
 

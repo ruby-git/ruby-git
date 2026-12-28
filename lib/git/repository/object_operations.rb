@@ -447,7 +447,14 @@ module Git
       # @example Match a metacharacter against a non-ASCII character on Git for Windows
       #   repo.grep('^.PFEL', nil, perl_regexp: true)
       #
-      # @param pattern [String] the pattern to search for
+      # @example Find lines that match two patterns
+      #   repo.grep(['-e', 'TODO', '--and', '-e', 'urgent'])
+      #
+      # @param pattern [String, Array<String>] the pattern to search for
+      #
+      #   An Array is a compound pattern expression. It may contain only `-e`
+      #   followed by a pattern, `--and`, `--or`, `--not`, `(` and `)`, and it must
+      #   contain at least one `-e`.
       #
       # @param path_limiter [String, Pathname, Array<String, Pathname>, nil]
       #   a path or array of paths to limit the search to, or `nil` for no limit
@@ -483,7 +490,9 @@ module Git
       #   each `"treeish:filename"` key to an array of `[line_number, text]`
       #   pairs; returns an empty hash when no lines match
       #
-      # @raise [ArgumentError] if unsupported options are provided
+      # @raise [ArgumentError] if unsupported options are provided, or if an Array
+      #   `pattern` contains anything other than pattern expression arguments, has
+      #   no `-e`, or ends with `-e`
       #
       # @raise [Git::FailedError] if git exits with a non-zero status and
       #   stderr is non-empty (e.g. bad object reference)

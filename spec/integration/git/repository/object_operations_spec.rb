@@ -414,6 +414,20 @@ RSpec.describe Git::Repository::ObjectOperations, :integration do
       end
     end
 
+    context 'with an Array pattern that combines two patterns with --and' do
+      it 'returns only the lines that match both patterns' do
+        result = described_instance.grep(['-e', 'TODO', '--and', '-e', 'also'])
+        expect(result).to eq('HEAD:src/bar.rb' => [[2, '# TODO: also here']])
+      end
+    end
+
+    context 'with an Array pattern that contains a git grep option and no tree-ish' do
+      it 'raises ArgumentError' do
+        expect { described_instance.grep(['--no-index', '-e', 'TODO'], nil, object: []) }
+          .to raise_error(ArgumentError, /not pattern expression arguments: '--no-index'/)
+      end
+    end
+
     context 'with a filename containing colon-number-colon text' do
       before do
         skip 'Colon characters are not supported in Windows filenames' if Gem.win_platform?

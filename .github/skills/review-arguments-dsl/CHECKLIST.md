@@ -624,7 +624,7 @@ correctly placed on their respective DSL methods:
 | `inline:` | `value_option`, `flag_or_value_option`, `key_value_option` |
 | `negatable:` | `flag_option`, `flag_or_value_option` |
 | `repeatable:` | `value_option`, `flag_or_value_option` — accepts an array of values (note: `operand` also accepts `repeatable:` — see operand modifier table above) |
-| `allow_empty:` | `value_option` — use when git distinguishes an empty-string value (`--option ''`) from the option being absent; without it, passing `''` raises `ArgumentError` |
+| `allow_empty:` | `value_option` — use when git distinguishes an empty-string value (`--option ''`) from the option being absent; without it, passing `''` raises `ArgumentError`. `custom_option` — use when the block must see an empty String or Array; without it, an empty value emits nothing and the block is not called |
 | `as_operand:` | `value_option` only — see pathspec table above |
 | `max_times:` | `flag_option` — limits how many times the flag is emitted; caller passes an integer up to N (e.g. `force: 2` emits `--force --force`) |
 | `key_separator:` | `key_value_option` — separator between key and value (default: `'='`) |

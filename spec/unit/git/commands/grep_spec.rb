@@ -38,6 +38,15 @@ RSpec.describe Git::Commands::Grep do
       end
     end
 
+    context 'with an empty String pattern' do
+      it 'passes an empty String pattern after -e' do
+        expect_command_capturing('grep', '-e', '', 'HEAD')
+          .and_return(command_result('HEAD:file.txt:1:hello'))
+
+        command.call('HEAD', pattern: '')
+      end
+    end
+
     context 'without a tree operand' do
       it 'runs git grep with -e <pattern> only' do
         expect_command_capturing('grep', '-e', 'search')
@@ -757,12 +766,33 @@ RSpec.describe Git::Commands::Grep do
       end
     end
 
-    context 'with an Array pattern (raw args passthrough)' do
-      it 'passes the array elements directly as CLI arguments' do
+    context 'with an Array pattern' do
+      it 'passes the elements as pattern expression arguments' do
         expect_command_capturing('grep', '-e', 'foo', '--and', '-e', 'bar', 'HEAD')
           .and_return(command_result('HEAD:file.txt:1:foo bar'))
 
         command.call('HEAD', pattern: ['-e', 'foo', '--and', '-e', 'bar'])
+      end
+
+      it 'passes --or, --not and parentheses' do
+        expect_command_capturing('grep', '(', '-e', 'foo', '--or', '--not', '-e', 'bar', ')', 'HEAD')
+          .and_return(command_result('HEAD:file.txt:1:foo'))
+
+        command.call('HEAD', pattern: ['(', '-e', 'foo', '--or', '--not', '-e', 'bar', ')'])
+      end
+
+      it 'passes a pattern that starts with a dash when it follows -e' do
+        expect_command_capturing('grep', '-e', '--foo', 'HEAD')
+          .and_return(command_result('HEAD:file.txt:1:--foo'))
+
+        command.call('HEAD', pattern: ['-e', '--foo'])
+      end
+
+      it 'passes each element as the String that was validated' do
+        expect_command_capturing('grep', '-e', 'foo', 'HEAD')
+          .and_return(command_result('HEAD:file.txt:1:foo'))
+
+        command.call('HEAD', pattern: %i[-e foo])
       end
     end
 
@@ -778,6 +808,59 @@ RSpec.describe Git::Commands::Grep do
       it 'raises ArgumentError when pattern is an unsupported type' do
         expect { command.call('HEAD', pattern: 123) }
           .to raise_error(ArgumentError, /must be a String or Array/)
+      end
+
+      it 'raises ArgumentError when an Array pattern contains a git grep option' do
+        expect { command.call('HEAD', pattern: ['-Ocmd', '-e', 'foo']) }
+          .to raise_error(ArgumentError, ":pattern contains values that are not pattern expression arguments: '-Ocmd'")
+      end
+
+      it 'raises ArgumentError when an Array pattern contains an option that is not a String' do
+        expect { command.call('HEAD', pattern: ['-e', 'foo', :'--no-index']) }
+          .to raise_error(ArgumentError,
+                          ":pattern contains values that are not pattern expression arguments: '--no-index'")
+      end
+
+      it 'raises ArgumentError for an option that follows a complete -e pair' do
+        expect { command.call('HEAD', pattern: ['-e', '-x', '-O']) }
+          .to raise_error(ArgumentError, ":pattern contains values that are not pattern expression arguments: '-O'")
+      end
+
+      it 'raises ArgumentError when -e and its pattern are one element' do
+        expect { command.call('HEAD', pattern: ['-efoo']) }
+          .to raise_error(ArgumentError, ":pattern contains values that are not pattern expression arguments: '-efoo'")
+      end
+
+      it 'raises ArgumentError for an option that follows -e given as a pattern' do
+        expect { command.call('HEAD', pattern: ['-e', '-e', '--foo']) }
+          .to raise_error(ArgumentError, ":pattern contains values that are not pattern expression arguments: '--foo'")
+      end
+
+      it 'raises ArgumentError when an Array pattern has an element that does not follow -e' do
+        expect { command.call(pattern: ['foo', 'HEAD~1']) }
+          .to raise_error(
+            ArgumentError, ":pattern contains values that are not pattern expression arguments: 'foo', 'HEAD~1'"
+          )
+      end
+
+      it 'raises ArgumentError when an Array pattern is empty' do
+        expect { command.call('HEAD', pattern: []) }
+          .to raise_error(ArgumentError, ':pattern must contain at least one -e followed by a pattern')
+      end
+
+      it 'raises ArgumentError when an Array pattern has no -e' do
+        expect { command.call('HEAD', pattern: ['(', ')']) }
+          .to raise_error(ArgumentError, ':pattern must contain at least one -e followed by a pattern')
+      end
+
+      it 'raises ArgumentError when an Array pattern contains nil' do
+        expect { command.call('HEAD', pattern: ['-e', nil]) }
+          .to raise_error(ArgumentError, ':pattern must not contain nil')
+      end
+
+      it 'raises ArgumentError when an Array pattern ends with -e' do
+        expect { command.call(pattern: ['-e', 'foo', '-e'], pathspec: ['--open-files-in-pager=cmd']) }
+          .to raise_error(ArgumentError, ':pattern ends with -e, which needs a pattern after it')
       end
 
       it 'raises ArgumentError when unknown options are provided' do

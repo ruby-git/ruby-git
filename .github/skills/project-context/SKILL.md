@@ -143,6 +143,7 @@ of truth for its own option semantics, subject only to the two exceptions define
 | Required options | `required: true` in Arguments DSL |
 | Type checking | `type:` in Arguments DSL |
 | Option-like operand rejection | Automatic for operands before `--`; `reject_option_like: true` for an operand after `--` that git reads as an option anyway |
+| Array `grep` pattern elements | `Git::Commands::Grep.pattern_expression_arguments` allows only `-e` followed by a pattern, `--and`, `--or`, `--not`, `(` and `)`, requires at least one `-e`, and rejects `nil` and a trailing `-e` |
 
 An operand after `--` needs `reject_option_like: true` when git hands it to another
 git command, or parses it a second time, with no `--` before it. `git pull` passes its
