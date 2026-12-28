@@ -5,6 +5,14 @@
 
 # Change Log
 
+## [5.7.4](https://github.com/ruby-git/ruby-git/compare/v5.7.3...v5.7.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **grep:** Allow only pattern expression arguments in an Array pattern ([a161f98](https://github.com/ruby-git/ruby-git/commit/a161f98f332999d4893f535b0405bccd6edcee5e))
+* Reject an option-like operand of any type ([812398b](https://github.com/ruby-git/ruby-git/commit/812398b697ca3980810250dcc789f0c3ee2b44aa))
+
 ## [5.7.3](https://github.com/ruby-git/ruby-git/compare/v5.7.2...v5.7.3) (2026-12-15)
 
 
