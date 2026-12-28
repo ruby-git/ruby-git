@@ -5116,6 +5116,28 @@ RSpec.describe Git::Commands::Arguments do
       it 'allows valid commit values' do
         expect(args.bind('HEAD', 'main').to_a).to eq(%w[HEAD main])
       end
+
+      it 'rejects a Pathname whose path starts with a dash' do
+        expect { args.bind(Pathname.new('--stat')) }.to raise_error(
+          ArgumentError, "operand :commit1 value '--stat' looks like a command-line option"
+        )
+      end
+
+      it 'rejects a Symbol that starts with a dash' do
+        expect { args.bind(:'--stat') }.to raise_error(
+          ArgumentError, "operand :commit1 value '--stat' looks like a command-line option"
+        )
+      end
+
+      it 'rejects a negative Integer' do
+        expect { args.bind(-1) }.to raise_error(
+          ArgumentError, "operand :commit1 value '-1' looks like a command-line option"
+        )
+      end
+
+      it 'allows a Pathname whose path does not start with a dash' do
+        expect(args.bind(Pathname.new('HEAD')).to_a).to eq(%w[HEAD])
+      end
     end
 
     context 'when operand is before a literal \"--\" boundary' do
@@ -5223,6 +5245,12 @@ RSpec.describe Git::Commands::Arguments do
       it 'reports only the offending values from a mix' do
         expect { args.bind('HEAD', '-a', 'main') }.to raise_error(
           ArgumentError, "operand :refs contains option-like values: '-a'"
+        )
+      end
+
+      it 'reports offending values that are not Strings' do
+        expect { args.bind('HEAD', Pathname.new('-a'), :'-b') }.to raise_error(
+          ArgumentError, "operand :refs contains option-like values: '-a', '-b'"
         )
       end
     end
