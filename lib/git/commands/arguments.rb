@@ -349,8 +349,10 @@ module Git
     #
     # Operands that appear **before** a `--` separator boundary in the argument
     # definition are automatically validated to ensure their values don't start
-    # with `-`. This prevents user-supplied strings like `'-s'` from being
-    # misinterpreted as git flags when passed as positional arguments.
+    # with `-`. This prevents a user-supplied value like `'-s'` from being
+    # misinterpreted as a git flag when passed as a positional argument. The test
+    # is on the value's `#to_s`, the text the operand is emitted as, so a
+    # `Pathname`, a `Symbol` or a negative `Integer` is rejected like a String.
     #
     # The `--` boundary can come from:
     # - A `literal '--'` definition
@@ -450,7 +452,8 @@ module Git
     # their bound values to CLI argument strings by calling `#to_s`. This means any
     # object with a meaningful `#to_s` implementation — `Integer`, `Float`,
     # `Pathname`, etc. — can be passed as a value without the DSL needing to know
-    # about the type.
+    # about the type. An operand is checked for a leading `-` on that same text; see
+    # Option-like Operand Rejection above.
     #
     # Note that `flag_option` values control *presence or absence* of a flag and are not
     # stringified. `custom_option` builders receive the raw value and are responsible
@@ -3360,23 +3363,37 @@ module Git
       # @raise [ArgumentError] if the value starts with '-'
       #
       def check_operand_not_option_like(name, value)
-        case value
-        when String
-          raise_option_like_error(name, value) if value.start_with?('-')
-        when Array
+        if value.is_a?(Array)
           raise_option_like_array_error(name, value)
+        elsif option_like?(value)
+          raise_option_like_error(name, value)
         end
       end
 
-      # Raise if a single operand string value looks like a command-line option
+      # Check whether an operand value would reach git as a command-line option
+      #
+      # The test is on `value.to_s` because that is the text the operand is
+      # emitted as. A check on String values alone lets a Pathname or a Symbol
+      # that starts with '-' through.
+      #
+      # @param value [Object] the operand value
+      #
+      # @return [Boolean] true if the emitted text starts with '-'
+      #
+      # @api private
+      def option_like?(value)
+        value.to_s.start_with?('-')
+      end
+
+      # Raise the error for a single operand value that looks like a command-line option
       #
       # @param name [Symbol] the operand name (for the error message)
       #
-      # @param value [String] the option-like string value
+      # @param value [Object] the option-like operand value
       #
       # @return [void]
       #
-      # @raise [ArgumentError] if the string value starts with '-'
+      # @raise [ArgumentError] always
       #
       # @api private
       def raise_option_like_error(name, value)
@@ -3395,7 +3412,7 @@ module Git
       #
       # @api private
       def raise_option_like_array_error(name, values)
-        invalid = values.select { |v| v.is_a?(String) && v.start_with?('-') }
+        invalid = values.select { |v| option_like?(v) }
         return if invalid.empty?
 
         raise ArgumentError,
