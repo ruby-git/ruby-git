@@ -189,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ["3.3", "4.0"]
+        ruby: ["3.3", "4.0", "4.1"]
         operating-system: [ubuntu-latest]
         include:
           - ruby: "3.3"
