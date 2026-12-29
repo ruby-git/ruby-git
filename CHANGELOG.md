@@ -5,6 +5,14 @@
 
 # Change Log
 
+## [5.7.5](https://github.com/ruby-git/ruby-git/compare/v5.7.4...v5.7.5) (2026-12-29)
+
+
+### Other Changes
+
+* Add Ruby 4.1 to the continuous integration matrix ([95289f9](https://github.com/ruby-git/ruby-git/commit/95289f97f168dee6eba76b6ab53c185d29b0b31e))
+* **upgrading:** List the behavior changes in v6.1.2 and v5.7.4 ([8104b3e](https://github.com/ruby-git/ruby-git/commit/8104b3e66f689d2f312825b50fa5d0b23bdd91dc))
+
 ## [5.7.4](https://github.com/ruby-git/ruby-git/compare/v5.7.3...v5.7.4) (2026-12-28)
 
 
