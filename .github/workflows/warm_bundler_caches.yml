@@ -59,6 +59,9 @@ jobs:
           - ruby: "4.0"
             operating-system: ubuntu-latest
 
+          - ruby: "4.1"
+            operating-system: ubuntu-latest
+
           # Same pinned image as these two entries in continuous_integration.yml, which
           # explains why they do not run on ubuntu-latest.
           - ruby: "truffleruby-24.2.1"
