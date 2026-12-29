@@ -4,7 +4,7 @@ module Git
   # The current gem version
   #
   # @return [String] the current gem version
-  VERSION = '5.7.4'
+  VERSION = '5.7.5'
 
   # Represents a git version with major, minor, and patch components
   #
