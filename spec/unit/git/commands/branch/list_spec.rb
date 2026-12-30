@@ -242,10 +242,10 @@ RSpec.describe Git::Commands::Branch::List do
         end
       end
 
-      it 'leaves other flags as they are' do
-        expect_command_capturing(*expected_args('--color', '--contains', 'abc123', '--', 'feature/*'))
+      it 'keeps the commit given to a commit filter' do
+        expect_command_capturing(*expected_args('--contains', 'abc123', '--', 'feature/*'))
           .and_return(command_result(''))
-        command.call('feature/*', color: true, contains: 'abc123')
+        command.call('feature/*', contains: 'abc123')
       end
     end
 

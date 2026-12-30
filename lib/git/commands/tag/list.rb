@@ -34,7 +34,7 @@ module Git
       # @api private
       #
       class List < Git::Commands::Base
-        # Options that take the next argument as their commit when given as a flag
+        # Options that take the next argument as their value when given as a flag
         COMMIT_FILTERS = %i[contains no_contains merged no_merged points_at].freeze
         private_constant :COMMIT_FILTERS
 

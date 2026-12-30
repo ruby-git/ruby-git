@@ -303,6 +303,12 @@ RSpec.describe Git::Commands::Tag::List do
           command.call('v*', option => true)
         end
       end
+
+      it 'leaves a flag that is not a commit filter as it is' do
+        expect_command_capturing('tag', '--list', '--ignore-case', '--', 'v*').and_return(command_result)
+
+        command.call('v*', ignore_case: true)
+      end
     end
   end
 end
