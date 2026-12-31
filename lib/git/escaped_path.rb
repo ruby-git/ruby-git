@@ -53,7 +53,7 @@ module Git
     #
     # @return [String] the decoded path string
     def unescape
-      bytes = escaped_path_to_bytes(path)
+      bytes = escaped_path_to_bytes(path.b)
       str = bytes.pack('C*')
       str.force_encoding(Encoding::UTF_8)
     end

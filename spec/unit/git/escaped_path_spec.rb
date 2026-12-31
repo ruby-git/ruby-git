@@ -54,5 +54,13 @@ RSpec.describe Git::EscapedPath do
         expect(result).to eq("my_other_file_\u2620")
       end
     end
+
+    context 'when the path mixes literal UTF-8 and an escaped control character' do
+      let(:path) { "measur\u00E9\\tresult.txt" }
+
+      it 'preserves the UTF-8 bytes and decodes the escape' do
+        expect(result).to eq("measur\u00E9\tresult.txt")
+      end
+    end
   end
 end
