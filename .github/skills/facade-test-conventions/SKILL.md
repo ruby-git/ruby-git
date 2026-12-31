@@ -87,7 +87,8 @@ test asserts:
 2. Each command's `#call` is invoked with the expected positional and keyword
    arguments (verifying argument pre-processing).
 3. For multi-command sequences, the calls happen in the documented order.
-4. The parser/result-class is invoked with the command's stdout (when applicable).
+4. The parser/result-class receives the result fields it needs, including the
+   exit status or stderr when either carries meaning for an allowed nonzero exit.
 5. The facade returns the value its public contract documents.
 
 #### Setup pattern
@@ -144,8 +145,11 @@ Setup invariants:
   use `expect ... receive(:call).with(...).ordered` to assert ordering and
   intermediate-result wiring.
 - **Parser invocation** — when the facade uses a `Git::Parsers::*` class,
-  stub the parser and assert it is called with the command's stdout. Assert the
-  facade returns what the parser returned.
+  stub the parser and assert it receives the expected result fields. This is
+  often stdout, but include stderr or the exit status when the parser needs
+  them. If the facade interprets those fields itself, assert the resulting
+  public behavior. Assert the facade returns what the parser returned when its
+  contract calls for passing that value through.
 - **Raw `Git::CommandLine::Result` return** — when the facade's contract is to
   return the command's `Git::CommandLine::Result` directly (not `.stdout` and
   not a parser output), assert `eq(<command>_result)` to verify pass-through.
@@ -245,9 +249,10 @@ when present:
 - `context 'signature compatibility'` — for legacy-contract methods, exercises
   required call shapes (legacy positional hash and/or keyword-arg / `**opts` forms)
 
-The exit code section that command specs use does **not** apply to facade specs
-— exit-status handling is the command's concern; the facade's tests assume the
-command either returns a result or raises.
+For commands that only allow exit 0, the command specs cover exit-status
+handling. When `allow_exit_status` admits a nonzero status, include at least
+one unit example with an allowed nonzero result. Assert how the facade handles
+that result, including any status or stderr it must preserve or interpret.
 
 ### Integration tests
 
@@ -275,6 +280,10 @@ Write a facade integration test only when the facade adds behavior that is
   (not the command) parses, aggregates, or transforms raw command output
   before returning. A real git invocation proves the post-processing handles
   actual output rather than a mocked string.
+- **Findings from an allowed nonzero exit** — use a real git invocation that
+  produces an allowed nonzero exit carrying findings. Assert that the facade's
+  public result preserves those findings, including ones reported only through
+  stderr or the exit status.
 
 #### When to skip integration tests
 
@@ -285,7 +294,8 @@ Skip for everything else, including:
   `#reset`).
 - **Single-command facade methods that delegate parsing to a parser or
   result-class factory** — the command's own integration test already
-  exercises that command + parser against real git.
+  exercises that command + parser against real git. Include a facade example
+  when an allowed nonzero exit carries findings, as described above.
 - **Argument pre-processing** (path normalization, deprecation key rewrites,
   option whitelisting) — these are pure-Ruby transforms with no git
   involvement; unit tests prove them and real git adds no signal.
