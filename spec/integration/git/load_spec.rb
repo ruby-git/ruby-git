@@ -13,9 +13,10 @@ RSpec.describe 'loading git' do
       RbConfig.ruby,
       '-w',
       "-I#{lib_path}",
-      '-rgit',
       '-e',
-      'puts :ok',
+      # Not -rgit: under `bundle exec`, Ruby 4.1 runs a command-line require before
+      # Bundler is set up, so a dependency that is a path or git gem is not found.
+      "require 'git'; puts :ok",
       chdir: project_root
     )
   end
