@@ -11,9 +11,12 @@ RSpec.describe 'CommandLine::Capturing#run raise_on_failure integration' do
   # matches the English text "unknown revision". Git::ExecutionContext pins the locale for
   # every command it runs, but this spec drives Git::CommandLine::Capturing directly and so
   # bypasses that layer. Without an explicit locale here, the git subprocess inherits the
-  # developer's, and the example fails on any non-English machine.
+  # developer's, and the example fails on any non-English machine. LANGUAGE is unset for
+  # the reason env_overrides unsets it: gettext reads it ahead of LC_ALL.
   let(:command_line) do
-    Git::CommandLine::Capturing.new({ 'LC_ALL' => expected_lc_all }, 'git', [], Logger.new(nil))
+    Git::CommandLine::Capturing.new(
+      { 'LC_ALL' => expected_lc_all, 'LANGUAGE' => nil }, 'git', [], Logger.new(nil)
+    )
   end
 
   describe 'raise_on_failure: false' do

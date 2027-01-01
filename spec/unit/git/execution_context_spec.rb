@@ -89,7 +89,8 @@ RSpec.describe Git::ExecutionContext do
           'GIT_INDEX_FILE' => '/fake/repo/.git/index',
           'GIT_SSH' => '/configured/ssh',
           'GIT_EDITOR' => 'true',
-          'LC_ALL' => expected_lc_all
+          'LC_ALL' => expected_lc_all,
+          'LANGUAGE' => nil
         )
       end
 
