@@ -143,9 +143,8 @@ against the new rules, then move the links to the new version.
     route the call through, runs
     `system(Git.config.binary_path, ..., exception: true)`, so it runs the same binary
     the gem does. `url_spec.rb`, which checks `Git::URL.clone_to` against the
-    directory a real `git clone` creates, is the one such spec. It still calls a bare
-    `'git'` and uses `Dir.chdir`;
-    [issue 1899](https://github.com/ruby-git/ruby-git/issues/1899) tracks the fix.
+    directory a real `git clone` creates, is the one such spec. It sets the clone's
+    working directory with `chdir:` on the subprocess call.
   - A non-git tool the setup needs, such as `ssh-keygen`, runs through
     `system(..., exception: true)`, and its example carries
     `skip: unless_command('ssh-keygen', ...)`.
