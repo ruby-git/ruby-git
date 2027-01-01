@@ -24,6 +24,10 @@ concurrency:
 # from a fork could name its branch `release-please--anything` and pass every required
 # check without running one.
 
+# Job timeouts: each is at least twice the job's longest recent run, and is longer than
+# any step timeout in the job, so a step that hangs normally fails with its own timeout.
+# They bound what the step timeouts do not cover, such as checkout and Ruby setup.
+
 jobs:
   # RuboCop and YARD analyze source text, so their results do not depend on the
   # runtime executing them: RuboCop's verdict is fixed by TargetRubyVersion in
@@ -48,6 +52,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout Code
@@ -106,6 +111,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout Code
@@ -145,6 +151,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Checkout Code
@@ -184,6 +191,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ${{ matrix.operating-system }}
+    timeout-minutes: 30
     env: { JAVA_OPTS: -Djdk.io.File.enableADS=true }
 
     strategy:
@@ -290,6 +298,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-please--'))))
 
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Check the result of the build job
@@ -326,6 +335,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     # Set at job scope rather than on the spec step so that every step -- including the
     # check below that the locale is real -- sees exactly the environment the suite runs
@@ -370,10 +380,9 @@ jobs:
       #     can cause.
       #   * `timeout-minutes` bounds a mirror that accepts the connection and then
       #     stops responding, which retries cannot help with. Without it the step
-      #     inherits the 6 hour job default: run 32087601711 sat here for 12 minutes
-      #     before it was cancelled by hand, and would otherwise have held a runner
-      #     for the rest of the day. The whole job normally finishes in 53-118
-      #     seconds, so 5 minutes is generous while still failing the same morning.
+      #     could use up the whole job timeout: run 32087601711 sat here for 12 minutes
+      #     before it was cancelled by hand. The whole job normally finishes in 53-118
+      #     seconds, so 5 minutes is generous.
       #
       - name: Install the German locale and message catalogs
         timeout-minutes: 5
@@ -460,6 +469,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-please--')))
 
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     env:
       LANG: C.UTF-8
