@@ -37,7 +37,7 @@ module Git
         value_option %i[reuse_message C], inline: true
         value_option :fixup, inline: true
         value_option :squash, inline: true
-        value_option %i[message m], inline: true, allow_empty: true
+        value_option %i[message m], inline: true, allow_empty: true, repeatable: true
         value_option %i[file F], inline: true
         value_option %i[template t], inline: true
 
@@ -132,7 +132,11 @@ module Git
       #     @option options [String] :squash (nil) construct a "squash!" commit message for
       #       use with `git rebase --autosquash`
       #
-      #     @option options [String] :message (nil) use the given string as the commit message
+      #     @option options [String, Array<String>] :message (nil) use the given string as the
+      #       commit message
+      #
+      #       An array repeats `--message` for each element; each element becomes its own
+      #       paragraph of the commit message.
       #
       #       Alias: `:m`
       #
