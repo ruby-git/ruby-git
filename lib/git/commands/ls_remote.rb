@@ -61,6 +61,7 @@ module Git
 
         # Execution-only options (not emitted as CLI flags)
         execution_option :timeout
+        execution_option :chdir
 
         end_of_options
 
