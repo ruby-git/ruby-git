@@ -5,6 +5,16 @@
 
 # Change Log
 
+## [6.1.3](https://github.com/ruby-git/ruby-git/compare/v6.1.2...v6.1.3) (2027-01-01)
+
+
+### Other Changes
+
+* Add Ruby 4.1 to the continuous integration matrix ([c58837b](https://github.com/ruby-git/ruby-git/commit/c58837b3db8029932f92e9dec76dff8b402e8390))
+* Load git inside the script in the load example ([738c030](https://github.com/ruby-git/ruby-git/commit/738c030ddf6e661a66991483dd700e1a7b1336d3))
+* **skills:** Allow a command integration example for how git reads arguments ([4ec6c5e](https://github.com/ruby-git/ruby-git/commit/4ec6c5ed88cd779aa9c05f1c91804ffc77cc8f22))
+* **upgrading:** List the behavior changes in v6.1.2 and v5.7.4 ([4f74d27](https://github.com/ruby-git/ruby-git/commit/4f74d27f228bacdeb21a35d13978888043b25c6b))
+
 ## [6.1.2](https://github.com/ruby-git/ruby-git/compare/v6.1.1...v6.1.2) (2026-12-28)
 
 
