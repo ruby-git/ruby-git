@@ -9,7 +9,9 @@ require 'git/repository/staging'
 # #ignored_files, #apply, #apply_mail, and #read_tree are exercised end-to-end
 # because they each perform facade-owned logic beyond simple delegation:
 #   - #ignored_files post-processes git output (splitting + path unescaping)
-#   - #apply and #apply_mail guard on File.exist? before calling git
+#   - #apply and #apply_mail guard on File.exist? before calling git, and resolve a
+#     relative path against the process working directory although git runs in the
+#     working tree
 #   - #read_tree owns option whitelisting and maps opts={} to command kwargs
 #
 # Single-command delegators whose only facade behavior is option whitelisting
@@ -81,6 +83,59 @@ RSpec.describe Git::Repository::Staging, :integration do
       end
     end
 
+    context 'with a relative path and a process working directory outside the working tree' do
+      let(:process_dir) { File.realpath(Dir.mktmpdir('process_dir')) }
+
+      # The subject resolves a relative path against the process working directory,
+      # which has no seam, so the example has to change it
+      around do |example|
+        Dir.chdir(process_dir) { example.run }
+        FileUtils.rm_rf(process_dir)
+      end
+
+      before do
+        FileUtils.mv(patch_file, File.join(process_dir, 'changes.patch'))
+        write_file('changes.patch', 'not a patch')
+      end
+
+      it 'applies the patch in the process working directory, not the one in the working tree' do
+        described_instance.apply('changes.patch')
+        expect(read_file('hello.txt')).to eq("hello world\n")
+      end
+
+      it 'applies a patch whose path has backslashes', if: Gem.win_platform? do
+        FileUtils.mkdir(File.join(process_dir, 'patches'))
+        FileUtils.mv(File.join(process_dir, 'changes.patch'), File.join(process_dir, 'patches', 'fix.patch'))
+        described_instance.apply('patches\\fix.patch')
+        expect(read_file('hello.txt')).to eq("hello world\n")
+      end
+    end
+
+    context 'with a filename and a process working directory that are not ASCII' do
+      let(:parent_dir) { File.realpath(Dir.mktmpdir('process_dir')) }
+      let(:process_dir) { File.join(parent_dir, "caf\u00e9").tap { |dir| Dir.mkdir(dir) } }
+
+      # The subject resolves a relative path against the process working directory,
+      # which has no seam, so the example has to change it
+      around do |example|
+        Dir.chdir(process_dir) { example.run }
+        FileUtils.rm_rf(parent_dir)
+      end
+
+      before { FileUtils.mv(patch_file, File.join(process_dir, "\u8868.patch")) }
+
+      it 'applies the patch' do
+        described_instance.apply("\u8868.patch")
+        expect(read_file('hello.txt')).to eq("hello world\n")
+      end
+
+      it 'applies the patch when the encoding of the filename cannot represent the directory',
+         if: Gem.win_platform? do
+        described_instance.apply("\u8868.patch".encode(Encoding::Windows_31J))
+        expect(read_file('hello.txt')).to eq("hello world\n")
+      end
+    end
+
     context 'when the patch file does not exist' do
       it 'returns nil without raising' do
         expect(described_instance.apply('/nonexistent/fix.patch')).to be_nil
@@ -113,6 +168,34 @@ RSpec.describe Git::Repository::Staging, :integration do
     context 'when the mbox file exists' do
       it 'applies the patch to the current branch' do
         described_instance.apply_mail(mbox_file)
+        expect(read_file('hello.txt')).to eq("hello world\n")
+      end
+    end
+
+    context 'with a relative path and a process working directory outside the working tree' do
+      let(:process_dir) { File.realpath(Dir.mktmpdir('process_dir')) }
+
+      # The subject resolves a relative path against the process working directory,
+      # which has no seam, so the example has to change it
+      around do |example|
+        Dir.chdir(process_dir) { example.run }
+        FileUtils.rm_rf(process_dir)
+      end
+
+      before do
+        FileUtils.mv(mbox_file, File.join(process_dir, 'patch.mbox'))
+        write_file('patch.mbox', 'not a patch')
+      end
+
+      it 'applies the patch in the process working directory, not the one in the working tree' do
+        described_instance.apply_mail('patch.mbox')
+        expect(read_file('hello.txt')).to eq("hello world\n")
+      end
+
+      it 'applies the patches in a Maildir' do
+        %w[cur new tmp].each { |name| FileUtils.mkdir_p(File.join(process_dir, 'maildir', name)) }
+        FileUtils.mv(File.join(process_dir, 'patch.mbox'), File.join(process_dir, 'maildir', 'new', '1'))
+        described_instance.apply_mail('maildir')
         expect(read_file('hello.txt')).to eq("hello world\n")
       end
     end

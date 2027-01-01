@@ -24,9 +24,13 @@ module Git
   # macOS, where it steps out of the link's real target as it does for git and
   # the operating system (ADR-0012).
   #
+  # {.absolute_path} is the exception: it is for an external file, a file or
+  # directory the caller names for git to read or write, not for a path that locates
+  # a repository, and it changes nothing but the start of the path (ADR-0013).
+  #
   # @api private
   #
-  module PathResolver
+  module PathResolver # rubocop:disable Metrics/ModuleLength
     # The {Git::Error} message when a working directory path cannot be expanded
     WORKING_DIRECTORY_MESSAGE = 'Failed to resolve the working directory'
 
@@ -352,6 +356,93 @@ module Git
     def resolve_path(path, base = nil)
       step_through(*expand_head(path, base))
     end
+
+    # Make the path of an external file absolute without changing the rest of it
+    #
+    # An external file is a file or directory the caller names for git to read or
+    # write. Its path is relative to the process working directory, whatever
+    # directory git runs in or moves to (ADR-0013). Unlike {.expand_path}, which is
+    # for the paths a repository is bound to, `~` is not expanded, and on Linux and
+    # macOS a `..` and a trailing separator are left for the operating system to
+    # apply.
+    #
+    # Windows applies `..` by text and has absolute paths with no drive and drive
+    # paths that are relative, so `File.absolute_path` makes the path absolute
+    # there.
+    #
+    # @example Name a file in the process working directory
+    #   Git::PathResolver.absolute_path('link/../fix.patch', 'Failed to resolve the patch file')
+    #   #=> '/current/dir/link/../fix.patch'
+    #
+    # @param path [String, Pathname] the path to make absolute
+    #
+    # @param message [String] the start of the message of the {Git::Error} or
+    #   `ArgumentError` raised when the path cannot be made absolute
+    #
+    # @return [String] the absolute path, in UTF-8 on Windows and in the encoding of
+    #   `path` elsewhere
+    #
+    # @raise [ArgumentError] if the platform is Windows and `path` cannot be
+    #   converted to UTF-8
+    #
+    # @raise [Git::Error] if `path` is relative and the process working directory
+    #   has been removed
+    #
+    # @api private
+    #
+    def absolute_path(path, message)
+      path = File.path(path)
+      Git::SystemCallGuard.call(message) do
+        Gem.win_platform? ? File.absolute_path(utf8_path(path)) : join_to_working_directory(path)
+      end
+    rescue EncodingError => e
+      raise ArgumentError, "#{message} (#{path.inspect}): #{e.message}"
+    end
+
+    # Join a relative path to the process working directory
+    #
+    # The two are joined as bytes, because strings with incompatible encodings
+    # cannot be joined when neither is ASCII. A filename is bytes to the operating
+    # system, so the result names the same file. `File.join` is not used, because on
+    # JRuby it changes the non-ASCII bytes of a binary string
+    # (https://github.com/jruby/jruby/issues/9880).
+    #
+    # @param path [String] the path to join
+    #
+    # @return [String] the absolute path, or `path` itself when it is absolute
+    #
+    # @raise [SystemCallError] if the process working directory has been removed
+    #
+    # @api private
+    #
+    def join_to_working_directory(path)
+      return path if path.start_with?('/')
+
+      "#{Dir.pwd.b.chomp('/')}/#{path.b}".force_encoding(path.encoding)
+    end
+    private_class_method :join_to_working_directory
+
+    # Convert a Windows path to UTF-8
+    #
+    # `File.absolute_path` returns the path in the encoding of its argument, and
+    # silently names a different file when that encoding cannot represent the
+    # process working directory. A binary path is read as UTF-8, as Ruby reads it
+    # when it opens the file.
+    #
+    # @param path [String] the path to convert
+    #
+    # @return [String] the path in UTF-8
+    #
+    # @raise [EncodingError] if the path cannot be converted
+    #
+    # @api private
+    #
+    def utf8_path(path)
+      return path.dup.force_encoding(Encoding::UTF_8) if path.encoding == Encoding::BINARY
+
+      path.encode(Encoding::UTF_8)
+    end
+    private_class_method :utf8_path
 
     # Expand a path up to its first `..`
     #

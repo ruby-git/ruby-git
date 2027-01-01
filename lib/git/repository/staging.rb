@@ -10,6 +10,7 @@ require 'git/commands/read_tree'
 require 'git/commands/reset'
 require 'git/commands/rm'
 require 'git/escaped_path'
+require 'git/path_resolver'
 require 'git/repository/shared_private'
 
 module Git
@@ -92,6 +93,10 @@ module Git
         Git::Commands::Reset.new(@execution_context).call(commitish, **opts).stdout
       end
 
+      # The {Git::Error} message when a patch file path cannot be made absolute
+      PATCH_FILE_MESSAGE = 'Failed to resolve the patch file'
+      private_constant :PATCH_FILE_MESSAGE
+
       # Apply a patch file to the working tree
       #
       # Reads the unified diff in `file` and applies it to the working tree via
@@ -103,6 +108,9 @@ module Git
       #
       # @param file [String] path to the patch file to apply
       #
+      #   A relative path is relative to the process working directory, not to the
+      #   working tree.
+      #
       #   A leading `~` is not expanded, so `'~/fix.patch'` normally names no
       #   existing file and the method returns `nil` without applying anything.
       #   Expand it with `File.expand_path` first if the home directory is meant.
@@ -111,12 +119,16 @@ module Git
       #
       # @return [nil] when `file` does not exist
       #
+      # @raise [ArgumentError] when the platform is Windows and `file` cannot be
+      #   converted to UTF-8
+      #
       # @raise [Git::FailedError] when git exits with a non-zero exit status
       #
       def apply(file)
         return unless File.exist?(file)
 
-        Git::Commands::Apply.new(@execution_context).call(file, chdir: @execution_context.git_work_dir).stdout
+        path = Git::PathResolver.absolute_path(file, PATCH_FILE_MESSAGE)
+        Git::Commands::Apply.new(@execution_context).call(path, chdir: @execution_context.git_work_dir).stdout
       end
 
       # Apply a series of patches from a mailbox file to the current branch
@@ -128,7 +140,10 @@ module Git
       # @example Apply patches from a mailbox
       #   repo.apply_mail('patches.mbox')
       #
-      # @param file [String] path to the mbox patch file to apply
+      # @param file [String] path to the mbox file or Maildir directory to apply
+      #
+      #   A relative path is relative to the process working directory, not to the
+      #   working tree.
       #
       #   A leading `~` is not expanded, so `'~/patches.mbox'` normally names no
       #   existing file and the method returns `nil` without applying anything.
@@ -137,6 +152,9 @@ module Git
       # @return [String] git's stdout (usually empty on success)
       #
       # @return [nil] when `file` does not exist
+      #
+      # @raise [ArgumentError] when the platform is Windows and `file` cannot be
+      #   converted to UTF-8
       #
       # @raise [Git::FailedError] when git exits with a non-zero exit status
       #
@@ -148,7 +166,8 @@ module Git
       def apply_mail(file)
         return unless File.exist?(file)
 
-        Git::Commands::Am::Apply.new(@execution_context).call(file, chdir: @execution_context.git_work_dir).stdout
+        path = Git::PathResolver.absolute_path(file, PATCH_FILE_MESSAGE)
+        Git::Commands::Am::Apply.new(@execution_context).call(path, chdir: @execution_context.git_work_dir).stdout
       end
 
       # Option keys accepted by {#read_tree}

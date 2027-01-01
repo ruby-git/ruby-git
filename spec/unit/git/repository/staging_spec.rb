@@ -436,12 +436,15 @@ RSpec.describe Git::Repository::Staging do
 
     let(:apply_command) { instance_double(Git::Commands::Apply) }
     let(:apply_result) { command_result('') }
-    let(:patch_file) { '/tmp/fix.patch' }
+    let(:patch_file) { 'fix.patch' }
+    let(:absolute_patch_file) { '/process/dir/fix.patch' }
     let(:work_dir) { '/path/to/work/tree' }
 
     before do
       allow(Git::Commands::Apply).to receive(:new).with(execution_context).and_return(apply_command)
       allow(execution_context).to receive(:git_work_dir).and_return(work_dir)
+      allow(Git::PathResolver).to receive(:absolute_path)
+        .with(patch_file, 'Failed to resolve the patch file').and_return(absolute_patch_file)
     end
 
     context 'when the file exists' do
@@ -449,13 +452,14 @@ RSpec.describe Git::Repository::Staging do
         allow(File).to receive(:exist?).with(patch_file).and_return(true)
       end
 
-      it 'delegates to Git::Commands::Apply#call with the file and chdir' do
-        expect(apply_command).to receive(:call).with(patch_file, chdir: work_dir).and_return(apply_result)
+      it 'delegates to Git::Commands::Apply#call with the absolute path of the file and chdir' do
+        expect(apply_command).to receive(:call).with(absolute_patch_file, chdir: work_dir).and_return(apply_result)
         result
       end
 
       it 'returns the command stdout' do
-        allow(apply_command).to receive(:call).with(patch_file, chdir: work_dir).and_return(command_result('applied'))
+        allow(apply_command).to receive(:call)
+          .with(absolute_patch_file, chdir: work_dir).and_return(command_result('applied'))
         expect(result).to eq('applied')
       end
     end
@@ -474,7 +478,7 @@ RSpec.describe Git::Repository::Staging do
     context 'signature compatibility' do
       before do
         allow(File).to receive(:exist?).with(patch_file).and_return(true)
-        allow(apply_command).to receive(:call).with(patch_file, chdir: work_dir).and_return(apply_result)
+        allow(apply_command).to receive(:call).with(absolute_patch_file, chdir: work_dir).and_return(apply_result)
       end
 
       it 'accepts a positional file argument' do
@@ -488,12 +492,15 @@ RSpec.describe Git::Repository::Staging do
 
     let(:am_apply_command) { instance_double(Git::Commands::Am::Apply) }
     let(:am_apply_result) { command_result('') }
-    let(:mbox_file) { '/tmp/patches.mbox' }
+    let(:mbox_file) { 'patches.mbox' }
+    let(:absolute_mbox_file) { '/process/dir/patches.mbox' }
     let(:work_dir) { '/path/to/work/tree' }
 
     before do
       allow(Git::Commands::Am::Apply).to receive(:new).with(execution_context).and_return(am_apply_command)
       allow(execution_context).to receive(:git_work_dir).and_return(work_dir)
+      allow(Git::PathResolver).to receive(:absolute_path)
+        .with(mbox_file, 'Failed to resolve the patch file').and_return(absolute_mbox_file)
     end
 
     context 'when the file exists' do
@@ -501,14 +508,14 @@ RSpec.describe Git::Repository::Staging do
         allow(File).to receive(:exist?).with(mbox_file).and_return(true)
       end
 
-      it 'delegates to Git::Commands::Am::Apply#call with the file and chdir' do
-        expect(am_apply_command).to receive(:call).with(mbox_file, chdir: work_dir).and_return(am_apply_result)
+      it 'delegates to Git::Commands::Am::Apply#call with the absolute path of the file and chdir' do
+        expect(am_apply_command).to receive(:call).with(absolute_mbox_file, chdir: work_dir).and_return(am_apply_result)
         result
       end
 
       it 'returns the command stdout' do
         allow(am_apply_command).to receive(:call)
-          .with(mbox_file, chdir: work_dir).and_return(command_result('applied mail'))
+          .with(absolute_mbox_file, chdir: work_dir).and_return(command_result('applied mail'))
         expect(result).to eq('applied mail')
       end
     end
@@ -527,7 +534,7 @@ RSpec.describe Git::Repository::Staging do
     context 'signature compatibility' do
       before do
         allow(File).to receive(:exist?).with(mbox_file).and_return(true)
-        allow(am_apply_command).to receive(:call).with(mbox_file, chdir: work_dir).and_return(am_apply_result)
+        allow(am_apply_command).to receive(:call).with(absolute_mbox_file, chdir: work_dir).and_return(am_apply_result)
       end
 
       it 'accepts a positional file argument' do
