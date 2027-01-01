@@ -21,6 +21,17 @@ RSpec.describe Git::Commands::Tag::List, :integration do
         expect(result).to be_a(Git::CommandLine::Result)
         expect(result.stdout).not_to be_empty
       end
+
+      it 'matches a pattern with contains: true, where git reads the next argument as the commit' do
+        write_file('file.txt')
+        repo.add('file.txt')
+        repo.commit('Initial commit')
+        repo.tag_create('v1.0.0')
+
+        result = command.call('v1.0.0', contains: true, format: '%(refname:short)')
+
+        expect(result.stdout).to eq('v1.0.0')
+      end
     end
 
     describe 'when the command fails' do

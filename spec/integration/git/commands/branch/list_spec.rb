@@ -20,6 +20,17 @@ RSpec.describe Git::Commands::Branch::List, :integration do
         expect(result).to be_a(Git::CommandLine::Result)
         expect(result.stdout).not_to be_empty
       end
+
+      it 'matches a pattern with contains: true, where git reads the next argument as the commit' do
+        write_file('file.txt')
+        repo.add('file.txt')
+        repo.commit('Initial commit')
+        repo.branch_new('feature')
+
+        result = command.call('feature', contains: true, format: '%(refname:short)')
+
+        expect(result.stdout).to eq('feature')
+      end
     end
 
     context 'when the command fails' do
