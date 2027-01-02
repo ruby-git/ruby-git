@@ -30,7 +30,7 @@ RSpec.describe Git::Repository::ContextHelpers do
 
   let(:described_instance) { Git::Repository.new(execution_context: execution_context) }
 
-  # All four with_* helpers route through one private block guard. This group
+  # All with_* helpers route through one private block guard. This group
   # pins its contract once; each helper runs it through `call_helper`, a lambda
   # that forwards the given block to the helper under test.
   shared_examples 'a helper that requires a repository block' do
@@ -59,6 +59,29 @@ RSpec.describe Git::Repository::ContextHelpers do
 
     it 'accepts a block that takes a splat' do
       expect { call_helper.call { |*| nil } }.not_to raise_error
+    end
+  end
+
+  describe '#with_literal_pathspecs' do
+    let(:call_helper) { ->(&block) { described_instance.with_literal_pathspecs(&block) } }
+
+    it_behaves_like 'a helper that requires a repository block'
+
+    it 'adds the global flag only to derived contexts and preserves it across index changes' do
+      cli = instance_double(Git::CommandLine::Capturing)
+      allow(cli).to receive(:run)
+      allow(Git::CommandLine::Capturing).to receive(:new).and_return(cli)
+
+      derived = described_instance.with_literal_pathspecs { |literal| literal }
+      derived.execution_context.dup_with(git_index_file: 'other').command_capturing('version')
+      execution_context.command_capturing('version')
+
+      expect(Git::CommandLine::Capturing).to have_received(:new).with(
+        anything, anything, array_including('--literal-pathspecs', '--git-dir=/repo/.git'), anything
+      ).once
+      expect(Git::CommandLine::Capturing).to have_received(:new).with(
+        anything, anything, array_excluding('--literal-pathspecs'), anything
+      ).once
     end
   end
 

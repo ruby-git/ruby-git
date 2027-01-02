@@ -354,6 +354,32 @@ module Git
         nil
       end
 
+      # Treat pathspecs literally for commands run through the yielded repository
+      #
+      # Passes git's global `--literal-pathspecs` option. Directory names still
+      # select their contents. The receiver keeps its original pathspec behavior.
+      #
+      # @example Stage and commit a filename containing brackets
+      #   repo.with_literal_pathspecs do |literal|
+      #     literal.add('page[1].html')
+      #     literal.commit('Add page', only: true, pathspec: 'page[1].html')
+      #   end
+      #
+      # @return [Object] the value returned by the block
+      #
+      # @raise [ArgumentError] if the block does not accept a repository
+      #
+      # @yield [repo] a repository using literal pathspecs
+      #
+      # @yieldparam repo [Git::Repository] a new repository with the same bindings
+      #
+      # @yieldreturn [Object] returned as the method's return value
+      #
+      def with_literal_pathspecs(&block)
+        context_helpers_require_repository_block(block)
+        yield context_helpers_derived_repository(literal_pathspecs: true)
+      end
+
       private
 
       # Runs the block with the process working directory set to `path`

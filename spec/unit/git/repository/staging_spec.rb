@@ -98,6 +98,16 @@ RSpec.describe Git::Repository::Staging do
     subject(:result) { described_instance.reset }
 
     let(:reset_command) { instance_double(Git::Commands::Reset) }
+    it 'passes a pathspec to reset' do
+      expect(reset_command).to receive(:call).with('HEAD', pathspec: 'one').and_return(reset_result)
+      described_instance.reset('HEAD', pathspec: 'one')
+    end
+
+    it 'rejects invalid paths before resetting the index' do
+      expect { described_instance.reset(nil, pathspec: [nil]) }.to raise_error(ArgumentError, /pathspec/)
+      expect { described_instance.reset(nil, pathspec: '') }.to raise_error(ArgumentError, /pathspec/)
+    end
+
     let(:reset_result) { command_result('reset output') }
 
     before do

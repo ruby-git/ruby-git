@@ -453,6 +453,10 @@ module Git
     def env_overrides(**additional_overrides)
       {
         'GIT_DIR' => git_dir,
+        # Let git resolve shared refs and object storage from the selected repository,
+        # including the commondir file in a linked worktree.
+        'GIT_COMMON_DIR' => nil,
+        'GIT_OBJECT_DIRECTORY' => nil,
         'GIT_WORK_TREE' => git_work_dir,
         'GIT_INDEX_FILE' => git_index_file,
         'GIT_SSH' => git_ssh,

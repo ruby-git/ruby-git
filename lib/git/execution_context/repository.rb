@@ -64,6 +64,8 @@ module Git
       #
       # @param git_work_dir [String, nil] path to the working tree
       #
+      # @param literal_pathspecs [Boolean] pass the global `--literal-pathspecs` option
+      #
       # @param git_index_file [String, nil] path to the index file
       #
       # @param binary_path [String, :use_global_config] path to the git binary
@@ -89,6 +91,7 @@ module Git
         git_dir:,
         git_work_dir: nil,
         git_index_file: nil,
+        literal_pathspecs: false,
         binary_path: :use_global_config,
         git_ssh: :use_global_config,
         logger: nil
@@ -97,6 +100,7 @@ module Git
         @git_dir = git_dir
         @git_work_dir = git_work_dir
         @git_index_file = git_index_file
+        @literal_pathspecs = literal_pathspecs
       end
 
       # @return [String, nil] path to the `.git` directory
@@ -120,6 +124,8 @@ module Git
       #
       # @option overrides [String, nil] :git_work_dir path to the working tree
       #
+      # @option overrides [Boolean] :literal_pathspecs treat pathspecs literally
+      #
       # @option overrides [String, nil] :git_index_file path to the index file
       #
       # @option overrides [String, :use_global_config] :binary_path path to the git
@@ -140,11 +146,21 @@ module Git
           git_dir: @git_dir,
           git_work_dir: @git_work_dir,
           git_index_file: @git_index_file,
+          literal_pathspecs: @literal_pathspecs,
           binary_path: @binary_path,
           git_ssh: @git_ssh,
           logger: @logger,
           **overrides
         )
+      end
+
+      private
+
+      # @return [Array<String>] global options preceding the git subcommand
+      def global_opts
+        opts = super
+        opts << '--literal-pathspecs' if @literal_pathspecs
+        opts
       end
     end
   end

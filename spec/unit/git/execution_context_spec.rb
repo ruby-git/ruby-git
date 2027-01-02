@@ -85,6 +85,8 @@ RSpec.describe Git::ExecutionContext do
       it 'returns the default environment variables for the context' do
         expect(env).to eq(
           'GIT_DIR' => '/fake/repo/.git',
+          'GIT_COMMON_DIR' => nil,
+          'GIT_OBJECT_DIRECTORY' => nil,
           'GIT_WORK_TREE' => '/fake/repo',
           'GIT_INDEX_FILE' => '/fake/repo/.git/index',
           'GIT_SSH' => '/configured/ssh',

@@ -31,6 +31,19 @@ RSpec.describe Git::Repository::Staging, :integration do
 
   let(:described_instance) { Git::Repository.new(execution_context: execution_context) }
 
+  describe '#reset' do
+    it 'unstages only selected paths and keeps working files' do
+      repo.commit('Initial', allow_empty: true)
+      %w[one two three].each { |name| write_file(name, name) }
+      repo.add
+
+      described_instance.reset('HEAD', pathspec: %w[one two])
+
+      expect(repo.ls_files.keys).to eq(['three'])
+      expect(File.read(File.join(repo_dir, 'one'))).to eq('one')
+    end
+  end
+
   describe '#ignored_files' do
     before do
       write_file('.gitignore', "*.log\n")

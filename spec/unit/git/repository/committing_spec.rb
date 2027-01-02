@@ -33,6 +33,17 @@ RSpec.describe Git::Repository::Committing do
       allow(Git::Commands::Commit).to receive(:new).with(execution_context).and_return(commit_command)
     end
 
+    it 'passes selected paths as operands and preserves the options hash' do
+      opts = { only: true, pathspec: %w[one two] }.freeze
+      expect(commit_command).to receive(:call).with('one', 'two', no_edit: true, message: 'Save', only: true)
+                                              .and_return(commit_result)
+      described_instance.commit('Save', opts)
+    end
+
+    it 'rejects an empty selection before it can commit the whole index' do
+      expect { described_instance.commit('Save', pathspec: []) }.to raise_error(ArgumentError, /pathspec/)
+    end
+
     context 'with a message only' do
       subject(:result) { described_instance.commit('Initial commit') }
 

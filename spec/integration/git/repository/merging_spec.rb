@@ -17,6 +17,39 @@ RSpec.describe Git::Repository::Merging, :integration do
   end
 
   describe '#merge' do
+    it 'rejects divergent histories when a fast-forward is required' do
+      repo.branch_new('feature')
+      repo.checkout('feature')
+      repo.commit('Feature', allow_empty: true)
+      repo.checkout('main')
+      repo.commit('Main', allow_empty: true)
+
+      expect { described_instance.merge('feature', nil, ff_only: true) }.to raise_error(Git::FailedError)
+    end
+
+    it 'merges independent roots with explicit authorization' do
+      repo.checkout('scratch', orphan: true)
+      repo.commit('Independent root')
+      repo.checkout('main')
+
+      described_instance.merge('scratch', nil, allow_unrelated_histories: true)
+      expect(repo.rev_parse('HEAD^2')).to eq(repo.rev_parse('scratch'))
+    end
+
+    it 'preserves an ignored file that a fast-forward would replace' do
+      repo.branch_new('feature')
+      repo.checkout('feature')
+      write_file('local.txt', 'incoming')
+      repo.add('local.txt')
+      repo.commit('Add local.txt')
+      repo.checkout('main')
+      write_file('.gitignore', "local.txt\n")
+      write_file('local.txt', 'private')
+
+      expect { described_instance.merge('feature', nil, no_overwrite_ignore: true) }.to raise_error(Git::FailedError)
+      expect(File.read(File.join(repo_dir, 'local.txt'))).to eq('private')
+    end
+
     context 'with a Git::BranchInfo object' do
       let(:branch_info) { repo.branch_list.find { |info| info.refname == 'refs/heads/feature' } }
       let(:merged_file_path) { File.join(repo_dir, 'from_branch_info.txt') }

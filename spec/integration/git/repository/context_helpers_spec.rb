@@ -34,6 +34,74 @@ RSpec.describe Git::Repository::ContextHelpers, :integration do
     repo.commit('Initial commit')
   end
 
+  describe 'repository environment isolation' do
+    it 'keeps refs, objects, working files and the index in the explicitly opened repository' do
+      Dir.mktmpdir do |other_dir|
+        other = init_test_repo(other_dir)
+        other.commit('Other', allow_empty: true)
+        other_head = other.rev_parse('HEAD')
+        write_file('selected', 'local')
+
+        selectors = {
+          'GIT_DIR' => other.git_dir,
+          'GIT_COMMON_DIR' => other.git_dir,
+          'GIT_OBJECT_DIRECTORY' => File.join(other.git_dir, 'objects'),
+          'GIT_WORK_TREE' => other_dir,
+          'GIT_INDEX_FILE' => File.join(other.git_dir, 'index')
+        }
+        previous = ENV.to_h
+        begin
+          ENV.update(selectors)
+          scoped = Git.open(repo_dir)
+          scoped.add('selected')
+          scoped.commit('Selected')
+        ensure
+          selectors.each_key { |key| ENV[key] = previous[key] }
+        end
+
+        expect(repo.ls_tree('HEAD')['blob'].keys).to contain_exactly('tracked.txt', 'selected')
+        expect(other.rev_parse('HEAD')).to eq(other_head)
+        expect(other.ls_files).to be_empty
+      end
+    end
+  end
+
+  describe '#with_literal_pathspecs' do
+    it 'limits staging, reset, commit and tree lookup to the named files' do
+      pattern = 'page [ab]'
+      sibling = 'page a'
+      write_file(pattern, 'literal')
+      write_file(sibling, 'sibling')
+
+      described_instance.with_literal_pathspecs do |literal|
+        literal.add(pattern)
+        expect(literal.ls_files.keys).to contain_exactly('tracked.txt', pattern)
+        literal.add(sibling)
+        literal.reset('HEAD', pathspec: pattern)
+        expect(literal.ls_files.keys).to contain_exactly('tracked.txt', sibling)
+        literal.add(pattern)
+        literal.commit('Literal', only: true, pathspec: pattern)
+        expect(literal.ls_tree('HEAD')['blob'].keys).to contain_exactly('tracked.txt', pattern)
+        expect(literal.ls_tree('HEAD', path: pattern)['blob'].keys).to eq([pattern])
+      end
+
+      described_instance.reset('HEAD', pathspec: pattern)
+      expect(described_instance.ls_files.keys).to contain_exactly('tracked.txt', pattern)
+    end
+
+    it 'treats leading colons, stars and dashes as filename characters' do
+      skip 'Colon and star filenames are unavailable on Windows' if Gem.win_platform?
+
+      names = [':(glob)*', '-draft*']
+      names.each { |name| write_file(name, 'literal') }
+      described_instance.with_literal_pathspecs do |literal|
+        literal.add(names)
+        literal.commit('Special names', only: true, pathspec: names)
+        expect(literal.ls_tree('HEAD', path: names)['blob'].keys).to match_array(names)
+      end
+    end
+  end
+
   describe '#with_temp_index' do
     before { write_file('extra.txt', "extra\n") }
 

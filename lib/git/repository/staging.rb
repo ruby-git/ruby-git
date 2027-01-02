@@ -62,13 +62,16 @@ module Git
       end
 
       # Option keys accepted by {#reset}
-      RESET_ALLOWED_OPTS = %i[hard].freeze
+      RESET_ALLOWED_OPTS = %i[hard pathspec].freeze
       private_constant :RESET_ALLOWED_OPTS
 
       # Reset the current HEAD to a specified state
       #
       # @example Reset the index and working tree to HEAD
       #   repo.reset
+      #
+      # @example Unstage selected files without changing their working tree contents
+      #   repo.reset('HEAD', pathspec: %w[header footer])
       #
       # @example Hard reset to a specific commit
       #   repo.reset('HEAD~1', hard: true)
@@ -77,6 +80,9 @@ module Git
       #   defaults to HEAD when `nil`
       #
       # @param opts [Hash] options for the reset command
+      #
+      # @option opts [String, Array<String>] :pathspec update only these index entries
+      #   and leave HEAD in place. An empty selection raises ArgumentError.
       #
       # @option opts [Boolean, nil] :hard (nil) reset the index and working
       #   tree; discards all tracked changes
@@ -89,6 +95,7 @@ module Git
       #
       def reset(commitish = nil, opts = {})
         SharedPrivate.assert_valid_opts!(RESET_ALLOWED_OPTS, **opts)
+        SharedPrivate.assert_pathspec!(opts)
         Git::Commands::Reset.new(@execution_context).call(commitish, **opts).stdout
       end
 

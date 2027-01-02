@@ -21,8 +21,9 @@ module Git
     module Merging
       # Option keys accepted by {#merge}
       #
-      # Derived from the 4.x option map for `Git::Lib#merge`.
-      MERGE_ALLOWED_OPTS = %i[no_commit no_ff m message].freeze
+      MERGE_ALLOWED_OPTS = %i[
+        no_commit no_ff ff_only allow_unrelated_histories no_overwrite_ignore strategy_option X m message
+      ].freeze
       private_constant :MERGE_ALLOWED_OPTS
 
       # Option keys accepted by {#merge_base}
@@ -42,6 +43,12 @@ module Git
       #
       # @example Merge a branch with a no-fast-forward commit message
       #   repo.merge('feature', 'Merge feature into main', no_ff: true)
+      #
+      # @example Require a fast-forward and protect ignored files
+      #   repo.merge('feature', nil, ff_only: true, no_overwrite_ignore: true)
+      #
+      # @example Pass multiple strategy options
+      #   repo.merge('feature', nil, strategy_option: %w[renormalize ignore-space-change])
       #
       # @example Octopus merge of multiple branches
       #   repo.merge(%w[feature-a feature-b])
@@ -65,6 +72,19 @@ module Git
       #
       # @option opts [Boolean, nil] :no_commit (nil) stop before creating the merge commit
       #   (`--no-commit`)
+      #
+      # @option opts [Boolean, nil] :ff_only (nil) refuse a non-fast-forward merge
+      #
+      # @option opts [Boolean, nil] :allow_unrelated_histories (nil) allow histories
+      #   without a common ancestor
+      #
+      # @option opts [Boolean, nil] :no_overwrite_ignore (nil) abort if the merge
+      #   would overwrite ignored files. Does not affect separate checkouts.
+      #
+      # @option opts [String, Array<String>] :strategy_option (nil) pass one or more
+      #   options to the merge strategy
+      #
+      # @option opts [String, Array<String>] :X (nil) alias for `:strategy_option`
       #
       # @option opts [Boolean, nil] :no_ff (nil) create a merge commit even when
       #   fast-forward is possible (`--no-ff`)
@@ -107,7 +127,7 @@ module Git
       # The keys accepted by {#merge} except `:no_commit`. A merge stopped before
       # its commit leaves `target_branch` unchanged, and the restore checkout would
       # carry the staged merge result onto the original branch instead.
-      MERGE_INTO_ALLOWED_OPTS = %i[no_ff m message].freeze
+      MERGE_INTO_ALLOWED_OPTS = (MERGE_ALLOWED_OPTS - [:no_commit]).freeze
       private_constant :MERGE_INTO_ALLOWED_OPTS
 
       # Merge one or more branches into another branch without leaving the current branch
@@ -158,6 +178,19 @@ module Git
       #   see {#merge} for how it interacts with the `:message` and `:m` options
       #
       # @param opts [Hash] additional options forwarded to {#merge}
+      #
+      # @option opts [Boolean, nil] :ff_only (nil) refuse a non-fast-forward merge
+      #
+      # @option opts [Boolean, nil] :allow_unrelated_histories (nil) allow histories
+      #   without a common ancestor
+      #
+      # @option opts [Boolean, nil] :no_overwrite_ignore (nil) abort if the merge
+      #   would overwrite ignored files. Does not affect separate checkouts.
+      #
+      # @option opts [String, Array<String>] :strategy_option (nil) pass one or more
+      #   options to the merge strategy
+      #
+      # @option opts [String, Array<String>] :X (nil) alias for `:strategy_option`
       #
       # @option opts [Boolean, nil] :no_ff (nil) create a merge commit even when
       #   fast-forward is possible (`--no-ff`)
