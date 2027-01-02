@@ -191,6 +191,18 @@ RSpec.describe Git::Repository::Merging do
 
     # --- Pass-through options -------------------------------------------------
 
+    it 'forwards repeatable strategy options and merge safeguards' do
+      options = { strategy_option: %w[ours renormalize], allow_unrelated_histories: true, no_overwrite_ignore: true }
+      expect(merge_start_command).to receive(:call).with('feature', no_edit: true, **options).and_return(merge_result)
+      described_instance.merge('feature', nil, options)
+    end
+
+    it 'accepts the short strategy option with a fast-forward requirement' do
+      expect(merge_start_command)
+        .to receive(:call).with('feature', no_edit: true, X: 'ours', ff_only: true).and_return(merge_result)
+      described_instance.merge('feature', nil, X: 'ours', ff_only: true)
+    end
+
     context 'with no_ff: true' do
       let(:merge_args) { ['feature', nil, { no_ff: true }] }
 
