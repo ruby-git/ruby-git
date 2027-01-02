@@ -18,7 +18,7 @@ module Git
       # Option keys accepted by {#commit}
       COMMIT_ALLOWED_OPTS = %i[
         all amend allow_empty allow_empty_message author date
-        gpg_sign no_gpg_sign no_verify
+        gpg_sign no_gpg_sign no_verify only pathspec
       ].freeze
       private_constant :COMMIT_ALLOWED_OPTS
 
@@ -31,6 +31,9 @@ module Git
       # @example Commit with a message
       #   repo.commit('Add README')
       #
+      # @example Record selected files while leaving other staged changes in the index
+      #   repo.commit('Update templates', only: true, pathspec: %w[header footer])
+      #
       # @example Amend the previous commit, reusing its message
       #   repo.commit(nil, amend: true)
       #
@@ -41,6 +44,12 @@ module Git
       #   (e.g. when using `:amend` to reuse the previous message)
       #
       # @param opts [Hash] options for the commit command
+      #
+      # @option opts [String, Array<String>] :pathspec select tracked paths to commit
+      #   from the working tree. Stage new files first. An empty selection raises ArgumentError.
+      #
+      # @option opts [Boolean, nil] :only (nil) ignore unrelated staged changes
+      #   (`--only`, implicit when paths are given)
       #
       # @option opts [Boolean, nil] :all (nil) automatically stage modified and
       #   deleted files before committing
@@ -75,10 +84,12 @@ module Git
       def commit(message, opts = {})
         SharedPrivate.assert_valid_opts!(COMMIT_ALLOWED_OPTS, **opts)
 
+        SharedPrivate.assert_pathspec!(opts)
+        paths = Array(opts[:pathspec])
         call_opts = { no_edit: true }
         call_opts[:message] = message if message
 
-        Git::Commands::Commit.new(@execution_context).call(**call_opts, **opts).stdout
+        Git::Commands::Commit.new(@execution_context).call(*paths, **call_opts, **opts.except(:pathspec)).stdout
       end
 
       # Commit all modified tracked files without explicitly staging them first

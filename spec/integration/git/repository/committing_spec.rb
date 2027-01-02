@@ -13,7 +13,7 @@ require 'git/repository/committing'
 #   spec/integration/git/commands/commit_tree_spec.rb
 #   spec/integration/git/commands/write_tree_spec.rb
 #
-# The integration test below covers only #write_and_commit_tree, which
+# The tests below also cover path selection and #write_and_commit_tree, which
 # performs multi-command orchestration (write_tree followed by commit_tree)
 # and warrants an end-to-end test to confirm the sequence produces the
 # correct result against real git.
@@ -28,6 +28,21 @@ RSpec.describe Git::Repository::Committing, :integration do
     write_file('file.txt', "initial content\n")
     repo.add('file.txt')
     repo.commit('Initial commit')
+  end
+
+  describe '#commit' do
+    it 'uses working tree contents for selected paths and keeps unrelated changes staged' do
+      write_file('other', 'staged')
+      repo.add('other')
+      write_file('file.txt', 'updated')
+
+      described_instance.commit('Selected', only: true, pathspec: 'file.txt')
+
+      expect(repo.ls_tree('HEAD')['blob'].keys).to eq(['file.txt'])
+      expect(repo.rev_parse('HEAD:file.txt')).to eq(repo.rev_parse(':file.txt'))
+      repo.commit('Remaining')
+      expect(repo.ls_tree('HEAD')['blob']).to have_key('other')
+    end
   end
 
   describe '#write_and_commit_tree' do

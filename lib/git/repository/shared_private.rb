@@ -17,6 +17,21 @@ module Git
     module SharedPrivate
       module_function
 
+      # Reject selections that could disappear from argv and affect the entire index.
+      #
+      # @param opts [Hash] facade options
+      # @return [void]
+      # @raise [ArgumentError] if an explicit selection contains no paths or invalid entries
+      #
+      def assert_pathspec!(opts)
+        return unless opts.key?(:pathspec)
+
+        paths = Array(opts[:pathspec])
+        return if paths.any? && paths.all? { |path| path.is_a?(String) && !path.empty? }
+
+        raise ArgumentError, 'pathspec must contain one or more non-empty strings'
+      end
+
       # Validate that candidate option keys are listed in `allowed`
       #
       # Used by facade methods to enforce that only documented options (those
