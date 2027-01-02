@@ -68,6 +68,17 @@ RSpec.describe Git::Parsers::Grep do
       end
     end
 
+    context 'with a newline in a matching filename' do
+      subject(:result) do
+        nul = "\0"
+        described_class.parse("HEAD:line\nbreak.txt#{nul}1#{nul}match here\nHEAD:other.txt#{nul}2#{nul}another match\n")
+      end
+
+      it 'keeps the full filename and the following match' do
+        expect(result).to eq("HEAD:line\nbreak.txt" => [[1, 'match here']], 'HEAD:other.txt' => [[2, 'another match']])
+      end
+    end
+
     context 'with empty input' do
       subject(:result) { described_class.parse('') }
 
