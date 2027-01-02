@@ -34,6 +34,38 @@ RSpec.describe Git::Repository::ContextHelpers, :integration do
     repo.commit('Initial commit')
   end
 
+  describe 'repository environment isolation' do
+    it 'keeps refs, objects, working files and the index in the explicitly opened repository' do
+      Dir.mktmpdir do |other_dir|
+        other = init_test_repo(other_dir)
+        other.commit('Other', allow_empty: true)
+        other_head = other.rev_parse('HEAD')
+        write_file('selected', 'local')
+
+        selectors = {
+          'GIT_DIR' => other.git_dir,
+          'GIT_COMMON_DIR' => other.git_dir,
+          'GIT_OBJECT_DIRECTORY' => File.join(other.git_dir, 'objects'),
+          'GIT_WORK_TREE' => other_dir,
+          'GIT_INDEX_FILE' => File.join(other.git_dir, 'index')
+        }
+        previous = ENV.to_h
+        begin
+          ENV.update(selectors)
+          scoped = Git.open(repo_dir)
+          scoped.add('selected')
+          scoped.commit('Selected')
+        ensure
+          selectors.each_key { |key| ENV[key] = previous[key] }
+        end
+
+        expect(repo.ls_tree('HEAD')['blob'].keys).to contain_exactly('tracked.txt', 'selected')
+        expect(other.rev_parse('HEAD')).to eq(other_head)
+        expect(other.ls_files).to be_empty
+      end
+    end
+  end
+
   describe '#with_literal_pathspecs' do
     it 'limits staging, reset, commit and tree lookup to the named files' do
       pattern = 'page [ab]'
