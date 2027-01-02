@@ -365,11 +365,15 @@ module Git
       #     literal.commit('Add page', only: true, pathspec: 'page[1].html')
       #   end
       #
-      # @yield [repo] a repository using literal pathspecs
-      # @yieldparam repo [Git::Repository] a new repository with the same bindings
-      # @yieldreturn [Object] returned as the method's return value
       # @return [Object] the value returned by the block
+      #
       # @raise [ArgumentError] if the block does not accept a repository
+      #
+      # @yield [repo] a repository using literal pathspecs
+      #
+      # @yieldparam repo [Git::Repository] a new repository with the same bindings
+      #
+      # @yieldreturn [Object] returned as the method's return value
       #
       def with_literal_pathspecs(&block)
         context_helpers_require_repository_block(block)

@@ -20,8 +20,12 @@ module Git
       # Reject selections that could disappear from argv and affect the entire index.
       #
       # @param opts [Hash] facade options
+      #
+      # @option opts [String, Array<String>] :pathspec paths selected by the caller
+      #
       # @return [void]
-      # @raise [ArgumentError] if an explicit selection contains no paths or invalid entries
+      #
+      # @raise [ArgumentError] if an explicit selection is empty or contains invalid entries
       #
       def assert_pathspec!(opts)
         return unless opts.key?(:pathspec)

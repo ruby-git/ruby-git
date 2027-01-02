@@ -21,6 +21,8 @@ Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?log
 - [Examples](#examples)
   - [Gem configuration](#gem-configuration)
   - [Git configuration](#git-configuration)
+  - [Working with selected files](#working-with-selected-files)
+  - [Execution guarantees](#execution-guarantees)
   - [Full API](#full-api)
 - [Errors raised by this gem](#errors-raised-by-this-gem)
 - [Specifying and handling timeouts](#specifying-and-handling-timeouts)
@@ -197,6 +199,74 @@ entry    = repo.config_get('user.email')        # returns Git::ConfigEntryInfo o
 email    = entry&.value                         # => "anotheruser@example.com" or nil
 repo.config_set('user.email', 'anotheruser@example.com')
 ```
+
+### Working with selected files
+
+When generating files in an existing checkout, keep the paths relative to the
+worktree root. Use a derived repository to pass git's global
+`--literal-pathspecs` flag to each command in the block.
+
+```ruby
+repo = Git.open('/path/to/checkout')
+paths = ['templates/page[1].html', 'docs/start here.md']
+
+repo.with_literal_pathspecs do |literal|
+  literal.add(paths) # Makes new files known to git
+  literal.commit('Generate pages', only: true, pathspec: paths)
+  entries = literal.ls_tree('HEAD', path: paths, recursive: true)
+  puts entries['blob'].keys
+end
+```
+
+Git commits the selected files **from the working tree**, including unstaged
+edits to those files. Other staged changes stay in the index. Check for user
+edits to the selected paths before writing them. A directory still selects its
+contents. To unstage selected files while keeping their working copies, use
+`repo.with_literal_pathspecs { |r| r.reset('HEAD', pathspec: paths) }`.
+Commit and reset reject an empty `pathspec:` list.
+
+To integrate a branch already present in the destination repository, pass the
+merge options after the optional message argument.
+
+```ruby
+begin
+  repo.merge('generated', nil, ff_only: true, no_overwrite_ignore: true)
+rescue Git::FailedError => error
+  result = error.result
+  warn result.stderr
+  warn result.stdout
+  warn "git merge exited with #{result.status.exitstatus}"
+  raise
+end
+```
+
+For independent histories, explicitly opt in with
+`repo.merge('import', nil, allow_unrelated_histories: true, no_overwrite_ignore: true)`.
+Use `strategy_option: %w[renormalize ignore-space-change]` to pass repeated
+`-X` values. To stop before creating a merge commit, combine `no_ff: true`
+and `no_commit: true`. A fast-forward alone creates no merge commit to pause.
+Ignored-file protection applies to the merge itself. Separate checkouts in
+`merge_into` are outside that protection. Conflicts can leave a merge in progress.
+
+### Execution guarantees
+
+`Git.open(dir)` binds child processes to the checkout. Use
+`Git.open(dir, index: index_path)` or `repo.with_index(index_path) { |r| ... }`
+for a separate index. The gem sets or clears `GIT_DIR`, `GIT_WORK_TREE` and
+`GIT_INDEX_FILE` for child processes and clears inherited `GIT_COMMON_DIR` and
+`GIT_OBJECT_DIRECTORY` so git locates refs and object storage itself. This also
+affects callers relying on inherited custom object storage. Other environment
+settings, git configuration and hooks can still affect execution.
+
+On a failed command, use `error.result` as above for separate output streams
+and the native exit status. Successful facade calls return method-specific
+values. For status paths, `repo.status_info.untracked.keys` and
+`repo.status_info.changed.keys` use git's NUL-delimited porcelain v2 records,
+so a newline inside a filename does not split it into two records.
+
+The public facade has no general child environment override, successful command
+result capture, or raw NUL-delimited byte output. Parsed paths can undergo
+encoding normalization. The execution context is private.
 
 ### Full API
 
