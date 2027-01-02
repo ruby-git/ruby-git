@@ -34,6 +34,42 @@ RSpec.describe Git::Repository::ContextHelpers, :integration do
     repo.commit('Initial commit')
   end
 
+  describe '#with_literal_pathspecs' do
+    it 'limits staging, reset, commit and tree lookup to the named files' do
+      pattern = 'page [ab]'
+      sibling = 'page a'
+      write_file(pattern, 'literal')
+      write_file(sibling, 'sibling')
+
+      described_instance.with_literal_pathspecs do |literal|
+        literal.add(pattern)
+        expect(literal.ls_files.keys).to contain_exactly('tracked.txt', pattern)
+        literal.add(sibling)
+        literal.reset('HEAD', pathspec: pattern)
+        expect(literal.ls_files.keys).to contain_exactly('tracked.txt', sibling)
+        literal.add(pattern)
+        literal.commit('Literal', only: true, pathspec: pattern)
+        expect(literal.ls_tree('HEAD')['blob'].keys).to contain_exactly('tracked.txt', pattern)
+        expect(literal.ls_tree('HEAD', path: pattern)['blob'].keys).to eq([pattern])
+      end
+
+      described_instance.reset('HEAD', pathspec: pattern)
+      expect(described_instance.ls_files.keys).to contain_exactly('tracked.txt', pattern)
+    end
+
+    it 'treats leading colons, stars and dashes as filename characters' do
+      skip 'Colon and star filenames are unavailable on Windows' if Gem.win_platform?
+
+      names = [':(glob)*', '-draft*']
+      names.each { |name| write_file(name, 'literal') }
+      described_instance.with_literal_pathspecs do |literal|
+        literal.add(names)
+        literal.commit('Special names', only: true, pathspec: names)
+        expect(literal.ls_tree('HEAD', path: names)['blob'].keys).to match_array(names)
+      end
+    end
+  end
+
   describe '#with_temp_index' do
     before { write_file('extra.txt', "extra\n") }
 
