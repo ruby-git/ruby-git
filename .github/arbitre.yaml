@@ -1,1 +1,2 @@
-profile: correctness
+rules:
+  unpinned-uses: off

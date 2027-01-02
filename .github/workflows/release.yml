@@ -14,9 +14,21 @@ on:
 
   workflow_dispatch:
 
+# A new run waits for the running one, so a release is never cancelled part-way through.
+# `queue: max` keeps every waiting run. By default a newer run replaces the one that is
+# waiting, and if that one was for a release commit, the newer run would create the
+# release and build the gem from its own, later commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   release:
     runs-on: ubuntu-latest
+
+    # Publishing includes a wait of up to 5 minutes for RubyGems.org to serve the gem
+    timeout-minutes: 15
 
     environment:
       name: RubyGems
@@ -53,12 +65,17 @@ jobs:
           config-file: .release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      # No `bundler-cache` here: a poisoned cache entry could end up in the published gem.
+      # That input also runs `bundle install`, so the next step does it instead.
       - name: Setup ruby
         uses: ruby/setup-ruby@v1
         if: ${{ steps.release.outputs.release_created }}
         with:
-          bundler-cache: true
           ruby-version: ruby
+
+      - name: Install gems
+        if: ${{ steps.release.outputs.release_created }}
+        run: bundle install
 
       - name: Push to RubyGems.org
         uses: rubygems/release-gem@v1
