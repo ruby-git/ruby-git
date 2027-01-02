@@ -176,13 +176,26 @@ module Git
     # reports only in those has the same hash as a clean run. Use {#any_issues?} to
     # check for problems.
     #
+    # Every call warns through {Git::Deprecation}.
+    #
     # @example Convert to a hash
     #   result = git.fsck
     #   result.to_h # => { dangling: [...], missing: [...], ... }
     #
+    # @example Read an object list instead
+    #   result = git.fsck
+    #   result.dangling # => [...]
+    #
     # @return [Hash{Symbol => Array<Git::FsckObject>}]
     #
+    # @deprecated Use the result readers, such as {#dangling} and {#missing}, instead.
+    #   Will be removed in v7.0.0.
+    #
     def to_h
+      Git::Deprecation.warn(
+        'Git::FsckResult#to_h is deprecated and will be removed in v7.0.0. ' \
+        'Use the result readers, such as #dangling and #missing, instead.'
+      )
       {
         dangling: dangling, missing: missing, unreachable: unreachable,
         warnings: warnings, errors: errors, root: root, tagged: tagged

@@ -40,6 +40,8 @@ those changes.
   - [Deprecated in v6.0.0](#deprecated-in-v600)
     - [`set_index` and `set_working` deprecated](#set_index-and-set_working-deprecated)
     - [`Git::GitExecuteError` deprecated](#gitgitexecuteerror-deprecated)
+  - [Deprecated in v6.2.0](#deprecated-in-v620)
+    - [`Git::FsckResult#to_h` deprecated](#gitfsckresultto_h-deprecated)
 - [Upgrading to v5.x](#upgrading-to-v5x)
   - [Overview](#overview)
   - [Breaking changes](#breaking-changes)
@@ -139,6 +141,8 @@ This section is organized by what you have to do rather than by what changed:
   to a removed constant did not warn, so step 8 has you search for those.
 - [Deprecated in v6.0.0](#deprecated-in-v600) covers the APIs that warn in v6.0.0 and
   are removed in a later major release.
+- [Deprecated in v6.2.0](#deprecated-in-v620) covers the API that warns from v6.2.0 on
+  and is removed in v7.0.0.
 
 If you are upgrading from v4.x directly, the v5.x warnings never ran against your
 code, so also read [Upgrading to v5.x](#upgrading-to-v5x). Its entries map each v4.x
@@ -766,6 +770,33 @@ rescue Git::GitExecuteError => e
 # rescue the class directly
 rescue Git::Error => e
 ```
+
+### Deprecated in v6.2.0
+
+#### `Git::FsckResult#to_h` deprecated
+
+`Git::FsckResult#to_h` returns the object lists that the result's readers already
+return. It leaves out `exit_status` and `stderr`, so a run with findings git reports
+only in those two, such as a branch that points at a tag, has the same hash as a clean
+run. The method still returns the same hash but warns on every call through
+`Git::Deprecation`, and v7.0.0 removes it. The warning is:
+
+- `Git::FsckResult#to_h is deprecated and will be removed in v7.0.0. Use the result
+  readers, such as #dangling and #missing, instead.`
+
+Each key of the hash is the name of a reader: `dangling`, `missing`, `unreachable`,
+`warnings`, `errors`, `root`, and `tagged`. Call the reader instead:
+
+```ruby
+# instead of
+result.to_h[:dangling]
+
+# use the reader
+result.dangling
+```
+
+To check for problems, use `any_issues?`, which also takes the exit status into
+account. Code that logs the hash should log `exit_status` and `stderr` as well.
 
 ---
 

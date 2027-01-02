@@ -168,9 +168,11 @@ RSpec.describe Git::Parsers::Fsck do
 
       result = described_class.parse(stdout, exit_status: 2, stderr: stderr)
 
-      expect(result.to_h.transform_values { |objects| objects.map(&:oid) }).to eq(
-        dangling: [dangling], missing: [missing], unreachable: [unreachable], root: [root],
-        tagged: [tagged], warnings: [warning], errors: [error]
+      expect(result).to have_attributes(
+        dangling: [have_attributes(oid: dangling)], missing: [have_attributes(oid: missing)],
+        unreachable: [have_attributes(oid: unreachable)], root: [have_attributes(oid: root)],
+        tagged: [have_attributes(oid: tagged)], warnings: [have_attributes(oid: warning)],
+        errors: [have_attributes(oid: error)]
       )
     end
 
@@ -187,7 +189,7 @@ RSpec.describe Git::Parsers::Fsck do
 
       result = described_class.parse(stdout, exit_status: 2, stderr: stderr)
 
-      expect(result.to_h.values).to all(be_empty)
+      expect(result.all_objects + result.root + result.tagged).to be_empty
     end
 
     it 'returns empty result for empty output' do
@@ -220,7 +222,7 @@ RSpec.describe Git::Parsers::Fsck do
 
       result = described_class.parse('', exit_status: 10, stderr: stderr)
 
-      expect(result.to_h.values).to all(be_empty)
+      expect(result.all_objects + result.root + result.tagged).to be_empty
     end
 
     it 'ignores unrecognized lines' do
