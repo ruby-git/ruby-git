@@ -183,26 +183,39 @@ RSpec.describe Git::FsckResult do
   describe '#to_h' do
     subject(:result) { described_instance.to_h }
 
-    context 'with some populated arrays' do
-      let(:described_instance) { described_class.new(dangling: [obj1], missing: [obj2], exit_status: 0, stderr: '') }
-
-      it 'returns a hash containing every collection' do
-        expect(result).to eq(
-          dangling: [obj1],
-          missing: [obj2],
-          unreachable: [],
-          warnings: [],
-          errors: [],
-          root: [],
-          tagged: []
+    it 'emits a deprecation warning naming the method, the removing major, and the replacement' do
+      expect { result }.to raise_error(ActiveSupport::DeprecationException) do |error|
+        expect(error.message).to include(
+          'Git::FsckResult#to_h is deprecated and will be removed in v7.0.0. ' \
+          'Use the result readers, such as #dangling and #missing, instead.'
         )
       end
     end
 
-    context 'with an empty result' do
-      it 'returns a hash with all collections empty' do
-        expect(result.keys).to contain_exactly(:dangling, :missing, :unreachable, :warnings, :errors, :root, :tagged)
-        expect(result.values).to all(be_empty)
+    context 'with the deprecation silenced' do
+      around { |example| Git::Deprecation.silence { example.run } }
+
+      context 'with some populated arrays' do
+        let(:described_instance) { described_class.new(dangling: [obj1], missing: [obj2], exit_status: 0, stderr: '') }
+
+        it 'returns a hash containing every collection' do
+          expect(result).to eq(
+            dangling: [obj1],
+            missing: [obj2],
+            unreachable: [],
+            warnings: [],
+            errors: [],
+            root: [],
+            tagged: []
+          )
+        end
+      end
+
+      context 'with an empty result' do
+        it 'returns a hash with all collections empty' do
+          expect(result.keys).to contain_exactly(:dangling, :missing, :unreachable, :warnings, :errors, :root, :tagged)
+          expect(result.values).to all(be_empty)
+        end
       end
     end
   end
