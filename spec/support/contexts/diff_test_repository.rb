@@ -155,23 +155,13 @@ RSpec.shared_context 'in a diff test repository' do
   include Git::IntegrationTestHelpers
   include DiffTestRepositorySetup
 
-  # Use instance variables for before(:all) since let blocks aren't available
-  attr_reader :repo_dir, :repo, :execution_context
+  let(:repo_dir) { Dir.mktmpdir }
+  let(:repo) { init_test_repo(repo_dir) }
+  let(:execution_context) { repo.execution_context }
 
-  before(:all) do
-    @repo_dir = Dir.mktmpdir
-    @repo = Git.init(@repo_dir, initial_branch: 'main')
-    @repo.config_set('user.email', 'test@example.com')
-    @repo.config_set('user.name', 'Test User')
-    @repo.config_set('commit.gpgsign', 'false')
-    @repo.config_set('core.editor', 'false')
+  before { setup_diff_test_history }
 
-    setup_diff_test_history
-
-    @execution_context = @repo.execution_context
-  end
-
-  after(:all) do
-    FileUtils.rm_rf(@repo_dir) if @repo_dir
+  after do
+    FileUtils.rm_rf(repo_dir)
   end
 end

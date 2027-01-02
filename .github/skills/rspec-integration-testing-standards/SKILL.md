@@ -97,10 +97,8 @@ against the new rules, then move the links to the new version.
   `create_directory`. An additional repository, such as a bare remote, gets its own
   `Dir.mktmpdir` and `after` hook, unless it lives inside `repo_dir`, as an embedded
   repository does, where the context's hook removes it. The
-  `'in a diff test repository'` context breaks the rule that every example owns its
-  state, by sharing one repository across a group through `before(:all)`;
-  [issue 1898](https://github.com/ruby-git/ruby-git/issues/1898) tracks the fix, and a
-  new shared context does not copy it.
+  `'in a diff test repository'` context is built the same way and adds a tagged history
+  for diff specs.
 - **No `sleep`.** An example that needs one event to happen before another makes the
   order explicit, with a `Queue` barrier or a commit date passed to the command, and
   never sleeps to wait for it.
